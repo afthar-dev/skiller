@@ -36,6 +36,8 @@ import {
 import { toast } from "sonner";
 import { uploadFile, fileSrc } from "../lib/upload";
 import { Link } from "react-router-dom";
+import FutureFeatures from "../components/FutureFeatures";
+import { futureFeatures } from "../config/futureFeatures";
 
 function Stat({ label, value, icon: Icon }) {
     return (
@@ -54,30 +56,33 @@ function Stat({ label, value, icon: Icon }) {
 export default function Dashboard() {
     const { user } = useAuth();
     const [stats, setStats] = useState(null);
+    // FUTURE_FEATURE: social post state and its source UI are preserved below for later reactivation.
     const [posts, setPosts] = useState([]);
     const [courses, setCourses] = useState([]);
+    // FUTURE_FEATURE: advertising state and its source UI are preserved below for later reactivation.
     const [ads, setAds] = useState([]);
 
     const [courseOpen, setCourseOpen] = useState(false);
+    // FUTURE_FEATURE: advertising dialog state is intentionally inactive.
     const [adOpen, setAdOpen] = useState(false);
 
     const loadAll = async () => {
-        const [s, p, c, a] = await Promise.all([
+        const [s, c] = await Promise.all([
             api.get("/dashboard/stats"),
-            api.get("/dashboard/posts"),
             api.get("/dashboard/courses"),
-            api.get("/ads/mine"),
         ]);
         setStats(s.data);
-        setPosts(p.data);
         setCourses(c.data);
-        setAds(a.data);
+        // FUTURE_FEATURE: keep the former post/ad API calls disabled until those features return to scope.
+        // setPosts((await api.get("/dashboard/posts")).data);
+        // setAds((await api.get("/ads/mine")).data);
     };
 
     useEffect(() => {
         loadAll().catch(() => {});
     }, [user?.id]);
 
+    /* FUTURE_FEATURE: preserve post and advertising mutations for later reactivation.
     const deletePost = async (id) => {
         if (!window.confirm("Delete this post?")) return;
         try {
@@ -120,6 +125,7 @@ export default function Dashboard() {
             toast.error("Could not delete");
         }
     };
+    */
 
     return (
         <div className="mx-auto max-w-6xl px-4 py-6" data-testid="dashboard-page">
@@ -129,7 +135,7 @@ export default function Dashboard() {
                         Creator Dashboard
                     </h1>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        Manage your content, courses and ad campaigns from one place.
+                        Manage your PRD-aligned courses and learner outcomes from one place.
                     </p>
                 </div>
                 <div className="flex gap-2">
@@ -141,26 +147,22 @@ export default function Dashboard() {
                     >
                         <Plus size={14} className="mr-1" /> New course
                     </Button>
-                    <Button
+                    {/* FUTURE_FEATURE: advertising action is intentionally hidden. */}
+                    {/* <Button
                         onClick={() => setAdOpen(true)}
                         className="rounded-full"
                         data-testid="new-ad-btn"
                     >
                         <Megaphone size={14} className="mr-1" /> Run an ad
-                    </Button>
+                    </Button> */}
                 </div>
             </div>
 
             {stats && (
                 <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="dashboard-stats-grid">
-                    <Stat label="Posts" value={stats.posts} icon={BarChart3} />
-                    <Stat label="Likes" value={stats.likes} icon={Heart} />
-                    <Stat label="Comments" value={stats.comments} icon={MessageCircle} />
-                    <Stat label="Followers" value={stats.followers} icon={Users} />
                     <Stat label="Courses" value={stats.courses} icon={BookOpen} />
                     <Stat label="Enrollments" value={stats.enrollments} icon={TrendingUp} />
                     <Stat label="XP" value={`${stats.xp} (L${stats.level.level})`} />
-                    <Stat label="Active ads" value={stats.active_ads} icon={Megaphone} />
                 </div>
             )}
 
@@ -172,18 +174,21 @@ export default function Dashboard() {
                     <TabsTrigger value="overview" className="rounded-full" data-testid="dashboard-tab-overview">
                         Overview
                     </TabsTrigger>
-                    <TabsTrigger value="posts" className="rounded-full" data-testid="dashboard-tab-posts">
+                    {/* FUTURE_FEATURE: Posts tab source is preserved below but its trigger is inactive. */}
+                    {/* <TabsTrigger value="posts" className="rounded-full" data-testid="dashboard-tab-posts">
                         Posts
-                    </TabsTrigger>
+                    </TabsTrigger> */}
                     <TabsTrigger value="courses" className="rounded-full" data-testid="dashboard-tab-courses">
                         Courses
                     </TabsTrigger>
-                    <TabsTrigger value="ads" className="rounded-full" data-testid="dashboard-tab-ads">
+                    {/* FUTURE_FEATURE: Ads tab source is preserved below but its trigger is inactive. */}
+                    {/* <TabsTrigger value="ads" className="rounded-full" data-testid="dashboard-tab-ads">
                         Ads
-                    </TabsTrigger>
+                    </TabsTrigger> */}
                 </TabsList>
 
                 <TabsContent value="overview" className="mt-6">
+                    {/* FUTURE_FEATURE: preserve the former social/ad overview for later reactivation.
                     {stats && (
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div className="rounded-2xl border border-border p-5">
@@ -247,6 +252,10 @@ export default function Dashboard() {
                             </div>
                         </div>
                     )}
+                    */}
+                    <div className="overflow-hidden rounded-2xl border border-border">
+                        <FutureFeatures {...futureFeatures.ads} />
+                    </div>
                 </TabsContent>
 
                 <TabsContent value="posts" className="mt-6">
@@ -416,7 +425,8 @@ export default function Dashboard() {
             </Tabs>
 
             <NewCourseDialog open={courseOpen} setOpen={setCourseOpen} onCreated={loadAll} />
-            <NewAdDialog open={adOpen} setOpen={setAdOpen} onCreated={loadAll} />
+            {/* FUTURE_FEATURE: NewAdDialog remains defined below for later reactivation. */}
+            {/* <NewAdDialog open={adOpen} setOpen={setAdOpen} onCreated={loadAll} /> */}
         </div>
     );
 }

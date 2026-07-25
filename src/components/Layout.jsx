@@ -23,9 +23,11 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { Logo } from "./Logo";
 import { Button } from "./ui/button";
-import NotificationsBell from "./NotificationsBell";
+// FUTURE_FEATURE: NotificationsBell remains preserved but must not mount while social notifications are deferred.
+// import NotificationsBell from "./NotificationsBell";
 import XPBadge from "./XPBadge";
-import SearchBar from "./SearchBar";
+// FUTURE_FEATURE: SearchBar remains preserved but must not mount while social search is deferred.
+// import SearchBar from "./SearchBar";
 import TrialBadge from "./TrialBadge";
 import VerifyEmailBanner from "./VerifyEmailBanner";
 
@@ -175,7 +177,7 @@ export default function Layout({ children }) {
                     <div className="flex items-center gap-1">
                         {user && <TrialBadge compact />}
                         {user && <XPBadge user={user} compact />}
-                        <NotificationsBell />
+                        {/* FUTURE_FEATURE: social notifications deferred. */}
                         <button
                             data-testid="theme-toggle-mobile"
                             onClick={toggle}
@@ -206,13 +208,12 @@ export default function Layout({ children }) {
                         )}
                     </div>
                 </div>
-                <SearchBar compact />
+                {/* FUTURE_FEATURE: social search deferred. */}
             </header>
 
             {/* Desktop top right floating actions */}
             <div className="fixed right-6 top-4 z-30 hidden items-center gap-3 md:flex">
-                <SearchBar />
-                <NotificationsBell />
+                {/* FUTURE_FEATURE: social search and notifications deferred. */}
             </div>
 
             {/* Main */}

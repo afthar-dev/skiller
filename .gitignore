@@ -25,3 +25,6 @@ yarn-error.log*
 .early.coverage
 .env
 memory
+CODEBASE_ANALYSIS.md
+CODEBASE__PRD_AUDIT.md
+DELIVERABLES.md
