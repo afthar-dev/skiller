@@ -24,6 +24,8 @@ import Gigs from "./pages/Gigs";
 // import PostDetail from "./pages/PostDetail";
 // import NotificationsPage from "./pages/Notifications";
 import Dashboard from "./pages/Dashboard";
+import CourseManager from "./pages/CourseManager";
+import CourseStudio from "./pages/CourseStudio";
 // import Leaderboard from "./pages/Leaderboard";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
@@ -221,6 +223,9 @@ function AppRoutes() {
           </CreatorOnly>
         }
       />
+      <Route path="/dashboard/courses" element={<CreatorOnly><Shell><CourseManager /></Shell></CreatorOnly>} />
+      <Route path="/dashboard/courses/new" element={<CreatorOnly><Shell><CourseStudio /></Shell></CreatorOnly>} />
+      <Route path="/dashboard/courses/:courseId/edit" element={<CreatorOnly><Shell><CourseStudio /></Shell></CreatorOnly>} />
       <Route
         path="/insights"
         element={

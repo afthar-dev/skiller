@@ -1,5 +1,10 @@
 import { create } from "zustand";
 import { api, formatApiError } from "../lib/api";
+import {
+  coursePayload,
+  normalizeStudioData,
+  lessonPayload,
+} from "../lib/courseStudio";
 import { loadRazorpay } from "../lib/razorpay";
 
 export const useCourseStore = create((set, get) => ({
@@ -11,9 +16,13 @@ export const useCourseStore = create((set, get) => ({
   enrolling: false,
   purchasing: false,
   error: null,
+  studioLoading: false,
+  studioSaving: false,
+  studioError: null,
 
   setCategory: (category) => set({ selectedCategory: category }),
   clearError: () => set({ error: null }),
+  clearStudioError: () => set({ studioError: null }),
 
   fetchCourses: async () => {
     set({ loading: true, error: null });
@@ -43,6 +52,74 @@ export const useCourseStore = create((set, get) => ({
       throw err;
     } finally {
       set({ loading: false });
+    }
+  },
+
+  fetchCourseStudio: async (courseId) => {
+    set({ studioLoading: true, studioError: null });
+    try {
+      const [courseRes, lessonsRes] = await Promise.all([
+        api.get(`/courses/${courseId}`),
+        api.get(`/courses/${courseId}/lessons`),
+      ]);
+      return normalizeStudioData(courseRes.data, lessonsRes.data);
+    } catch (err) {
+      const message =
+        formatApiError(err.response?.data?.detail) ||
+        "Could not load this course.";
+      set({ studioError: message });
+      throw err;
+    } finally {
+      set({ studioLoading: false });
+    }
+  },
+
+  saveCourseStudio: async ({ courseId, course, lessons, originalLessonIds }) => {
+    set({ studioSaving: true, studioError: null });
+    try {
+      const prepared = lessons.map((lesson, index) => ({
+        ...lesson,
+        order_index: index + 1,
+      }));
+
+      if (!courseId) {
+        await api.post("/courses", {
+          ...coursePayload(course),
+          lesson_items: prepared.map(lessonPayload),
+        });
+        return true;
+      }
+
+      await api.patch(`/courses/${courseId}`, {
+        ...coursePayload(course),
+        lessons: prepared.length,
+      });
+
+      const oldIds = Array.isArray(originalLessonIds) ? originalLessonIds : [];
+      const nextIds = new Set(prepared.map((lesson) => lesson.id).filter(Boolean));
+
+      await Promise.all(
+        oldIds
+          .filter((id) => !nextIds.has(id))
+          .map((id) => api.delete(`/lessons/${id}`)),
+      );
+      await Promise.all(
+        prepared.map((lesson) =>
+          lesson.id
+            ? api.patch(`/lessons/${lesson.id}`, lessonPayload(lesson))
+            : api.post(`/courses/${courseId}/lessons`, lessonPayload(lesson)),
+        ),
+      );
+
+      return true;
+    } catch (err) {
+      const message =
+        formatApiError(err.response?.data?.detail) ||
+        "Could not save course changes.";
+      set({ studioError: message });
+      throw err;
+    } finally {
+      set({ studioSaving: false });
     }
   },
 

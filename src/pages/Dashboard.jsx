@@ -139,13 +139,8 @@ export default function Dashboard() {
                     </p>
                 </div>
                 <div className="flex gap-2">
-                    <Button
-                        onClick={() => setCourseOpen(true)}
-                        variant="outline"
-                        className="rounded-full"
-                        data-testid="new-course-btn"
-                    >
-                        <Plus size={14} className="mr-1" /> New course
+                    <Button asChild variant="outline" className="rounded-full" data-testid="new-course-btn">
+                        <Link to="/dashboard/courses/new"><Plus size={14} className="mr-1" /> New course</Link>
                     </Button>
                     {/* FUTURE_FEATURE: advertising action is intentionally hidden. */}
                     {/* <Button
@@ -324,11 +319,11 @@ export default function Dashboard() {
                                                 {c.lessons} lessons
                                             </div>
                                             <button
-                                                onClick={() => deleteCourse(c.id)}
-                                                className="text-muted-foreground hover:text-destructive"
-                                                data-testid={`delete-course-${c.id}`}
+                                                onClick={() => window.location.assign("/dashboard/courses")}
+                                                className="text-muted-foreground hover:text-primary"
+                                                data-testid={`manage-course-${c.id}`}
                                             >
-                                                <Trash2 size={14} />
+                                                <BookOpen size={14} />
                                             </button>
                                         </div>
                                     </div>
