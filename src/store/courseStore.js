@@ -58,11 +58,8 @@ export const useCourseStore = create((set, get) => ({
   fetchCourseStudio: async (courseId) => {
     set({ studioLoading: true, studioError: null });
     try {
-      const [courseRes, lessonsRes] = await Promise.all([
-        api.get(`/courses/${courseId}`),
-        api.get(`/courses/${courseId}/lessons`),
-      ]);
-      return normalizeStudioData(courseRes.data, lessonsRes.data);
+      const { data } = await api.get(`/courses/${courseId}`);
+      return normalizeStudioData(data);
     } catch (err) {
       const message =
         formatApiError(err.response?.data?.detail) ||
@@ -71,6 +68,29 @@ export const useCourseStore = create((set, get) => ({
       throw err;
     } finally {
       set({ studioLoading: false });
+    }
+  },
+
+  createCourse: async ({ course, lessons = [] }) => {
+    set({ studioSaving: true, studioError: null });
+    try {
+      const prepared = lessons.map((lesson, index) => ({
+        ...lesson,
+        order_index: index + 1,
+      }));
+      const { data } = await api.post("/courses", {
+        ...coursePayload(course),
+        lesson_items: prepared.map(lessonPayload),
+      });
+      await get().fetchCourses();
+      return data;
+    } catch (err) {
+      const message =
+        formatApiError(err.response?.data?.detail) || "Could not create course.";
+      set({ studioError: message });
+      throw err;
+    } finally {
+      set({ studioSaving: false });
     }
   },
 
@@ -83,17 +103,9 @@ export const useCourseStore = create((set, get) => ({
       }));
 
       if (!courseId) {
-        await api.post("/courses", {
-          ...coursePayload(course),
-          lesson_items: prepared.map(lessonPayload),
-        });
+        await get().createCourse({ course, lessons: prepared });
         return true;
       }
-
-      await api.patch(`/courses/${courseId}`, {
-        ...coursePayload(course),
-        lessons: prepared.length,
-      });
 
       const oldIds = Array.isArray(originalLessonIds) ? originalLessonIds : [];
       const nextIds = new Set(prepared.map((lesson) => lesson.id).filter(Boolean));

@@ -14,6 +14,7 @@ export default function CourseStudioEditor({
   dirty,
   saving,
   isEditing,
+  courseDetailsDisabled = false,
   onCancel,
   onSubmit,
   onCourseChange,
@@ -36,7 +37,9 @@ export default function CourseStudioEditor({
           <p className="mt-1 text-sm text-muted-foreground">
             {dirty
               ? "Unsaved changes"
-              : "Add the essentials, then build your curriculum."}
+              : courseDetailsDisabled
+                ? "Course details are read-only. Lesson changes can be saved."
+                : "Add the essentials, then build your curriculum."}
           </p>
         </div>
         <div className="flex gap-2">
@@ -49,7 +52,7 @@ export default function CourseStudioEditor({
             Cancel
           </Button>
           <Button type="submit" className="rounded-full" disabled={saving}>
-            {saving ? "Saving..." : isEditing ? "Save changes" : "Publish course"}
+            {saving ? "Saving..." : isEditing ? "Save lessons" : "Publish course"}
           </Button>
         </div>
       </div>
@@ -59,6 +62,7 @@ export default function CourseStudioEditor({
           <Field label="Course title" error={errors.title}>
             <Input
               value={course.title}
+              disabled={courseDetailsDisabled}
               onChange={(e) => onCourseChange({ title: e.target.value })}
               className="rounded-xl"
             />
@@ -66,6 +70,7 @@ export default function CourseStudioEditor({
           <Field label="Description" error={errors.description}>
             <Textarea
               value={course.description}
+              disabled={courseDetailsDisabled}
               onChange={(e) =>
                 onCourseChange({ description: e.target.value })
               }
@@ -77,6 +82,7 @@ export default function CourseStudioEditor({
             <Field label="Category">
               <Input
                 value={course.category}
+                disabled={courseDetailsDisabled}
                 onChange={(e) => onCourseChange({ category: e.target.value })}
                 className="rounded-xl"
               />
@@ -86,6 +92,7 @@ export default function CourseStudioEditor({
                 type="number"
                 min="0"
                 value={course.price}
+                disabled={courseDetailsDisabled}
                 onChange={(e) => onCourseChange({ price: e.target.value })}
                 className="rounded-xl"
               />
@@ -108,6 +115,7 @@ export default function CourseStudioEditor({
               <Input
                 type="text"
                 value={course.thumbnail}
+                disabled={courseDetailsDisabled}
                 placeholder="Paste image URL"
                 onChange={(e) => onCourseChange({ thumbnail: e.target.value })}
                 className="rounded-xl"

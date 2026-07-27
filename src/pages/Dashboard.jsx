@@ -38,6 +38,7 @@ import { uploadFile, fileSrc } from "../lib/upload";
 import { Link } from "react-router-dom";
 import FutureFeatures from "../components/FutureFeatures";
 import { futureFeatures } from "../config/futureFeatures";
+import { useCourseStore } from "../store/courseStore";
 
 function Stat({ label, value, icon: Icon }) {
     return (
@@ -55,6 +56,7 @@ function Stat({ label, value, icon: Icon }) {
 
 export default function Dashboard() {
     const { user } = useAuth();
+    const fetchCourses = useCourseStore((state) => state.fetchCourses);
     const [stats, setStats] = useState(null);
     // FUTURE_FEATURE: social post state and its source UI are preserved below for later reactivation.
     const [posts, setPosts] = useState([]);
@@ -67,12 +69,12 @@ export default function Dashboard() {
     const [adOpen, setAdOpen] = useState(false);
 
     const loadAll = async () => {
-        const [s, c] = await Promise.all([
+        const [s, courseItems] = await Promise.all([
             api.get("/dashboard/stats"),
-            api.get("/dashboard/courses"),
+            fetchCourses(),
         ]);
         setStats(s.data);
-        setCourses(c.data);
+        setCourses(courseItems);
         // FUTURE_FEATURE: keep the former post/ad API calls disabled until those features return to scope.
         // setPosts((await api.get("/dashboard/posts")).data);
         // setAds((await api.get("/ads/mine")).data);
@@ -80,7 +82,7 @@ export default function Dashboard() {
 
     useEffect(() => {
         loadAll().catch(() => {});
-    }, [user?.id]);
+    }, [user?.id, fetchCourses]);
 
     /* FUTURE_FEATURE: preserve post and advertising mutations for later reactivation.
     const deletePost = async (id) => {
@@ -88,17 +90,6 @@ export default function Dashboard() {
         try {
             await api.delete(`/posts/${id}`);
             toast.success("Post deleted");
-            loadAll();
-        } catch {
-            toast.error("Could not delete");
-        }
-    };
-
-    const deleteCourse = async (id) => {
-        if (!window.confirm("Delete this course?")) return;
-        try {
-            await api.delete(`/courses/${id}`);
-            toast.success("Course deleted");
             loadAll();
         } catch {
             toast.error("Could not delete");
@@ -316,7 +307,11 @@ export default function Dashboard() {
                                         <div className="mt-2 flex items-center justify-between">
                                             <div className="text-sm">
                                                 ₹{(c.price || 0).toLocaleString("en-IN")} ·{" "}
-                                                {c.lessons} lessons
+                                                {Array.isArray(c.lesson_items)
+                                                    ? c.lesson_items.length
+                                                    : Array.isArray(c.lessons)
+                                                        ? c.lessons.length
+                                                        : Number(c.lessons || 0)} lessons
                                             </div>
                                             <button
                                                 onClick={() => window.location.assign("/dashboard/courses")}
@@ -427,11 +422,11 @@ export default function Dashboard() {
 }
 
 function NewCourseDialog({ open, setOpen, onCreated }) {
+    const createCourse = useCourseStore((state) => state.createCourse);
     const [form, setForm] = useState({
         title: "",
         description: "",
         price: 999,
-        lessons: 5,
         category: "Development",
     });
     const [thumbnail, setThumbnail] = useState("");
@@ -453,10 +448,10 @@ function NewCourseDialog({ open, setOpen, onCreated }) {
         e.preventDefault();
         setSubmitting(true);
         try {
-            await api.post("/courses", { ...form, thumbnail });
+            await createCourse({ course: { ...form, thumbnail }, lessons: [] });
             toast.success("Course published");
             setOpen(false);
-            setForm({ title: "", description: "", price: 999, lessons: 5, category: "Development" });
+            setForm({ title: "", description: "", price: 999, category: "Development" });
             setThumbnail("");
             onCreated?.();
         } catch (err) {
@@ -495,22 +490,13 @@ function NewCourseDialog({ open, setOpen, onCreated }) {
                             className="rounded-xl"
                         />
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 gap-2">
                         <div className="space-y-1">
                             <Label>Price ₹</Label>
                             <Input
                                 type="number"
                                 value={form.price}
                                 onChange={(e) => setForm({ ...form, price: +e.target.value })}
-                                className="rounded-xl"
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <Label>Lessons</Label>
-                            <Input
-                                type="number"
-                                value={form.lessons}
-                                onChange={(e) => setForm({ ...form, lessons: +e.target.value })}
                                 className="rounded-xl"
                             />
                         </div>

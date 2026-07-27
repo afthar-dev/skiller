@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { formatApiError } from "../lib/api";
-import { blankCourse } from "../lib/courseStudio";
+import { blankCourse, createBlankLesson } from "../lib/courseStudio";
 import CourseStudioEditor from "../components/course-studio/CourseStudioEditor";
 import { useCourseStore } from "../store/courseStore";
 
@@ -113,16 +113,7 @@ export default function CourseStudio() {
     });
 
   const addLesson = () =>
-    setLessons((items) => [
-      ...items,
-      {
-        title: "",
-        description: "",
-        youtube_url: "",
-        notes_links: [],
-        order_index: items.length + 1,
-      },
-    ]);
+    setLessons((items) => [...items, createBlankLesson(items.length + 1)]);
 
   const leave = () => {
     if (!dirty || window.confirm("Discard your unsaved course changes?")) {
@@ -165,7 +156,7 @@ export default function CourseStudio() {
         lessons,
         originalLessonIds,
       });
-      toast.success(isEditing ? "Course changes saved." : "Course published.");
+      toast.success(isEditing ? "Lesson changes saved." : "Course published.");
       navigate("/dashboard/courses");
     } catch (error) {
       toast.error(
@@ -191,6 +182,7 @@ export default function CourseStudio() {
       dirty={dirty}
       saving={studioSaving}
       isEditing={isEditing}
+      courseDetailsDisabled={isEditing}
       onCancel={leave}
       onSubmit={submit}
       onCourseChange={updateCourse}

@@ -35,11 +35,14 @@ export const uniqueLinkList = (links) => {
   return cleaned;
 };
 
-export const normalizeCourse = (course) => ({
-  ...blankCourse,
-  ...course,
-  price: Number(course?.price || 0),
-});
+export const normalizeCourse = (course) => {
+  const { lesson_items, lessons, ...courseDetails } = course || {};
+  return {
+    ...blankCourse,
+    ...courseDetails,
+    price: Number(course?.price || 0),
+  };
+};
 
 export const normalizeLesson = (lesson, index) => ({
   id: lesson?.id,
@@ -52,7 +55,14 @@ export const normalizeLesson = (lesson, index) => ({
 
 export const normalizeStudioData = (course, lessons) => {
   const nextCourse = normalizeCourse(course);
-  const nextLessons = (Array.isArray(lessons) ? lessons : [])
+  const sourceLessons = Array.isArray(lessons)
+    ? lessons
+    : Array.isArray(course?.lesson_items)
+      ? course.lesson_items
+      : Array.isArray(course?.lessons)
+        ? course.lessons
+        : [];
+  const nextLessons = sourceLessons
     .sort((a, b) => (a?.order_index || 0) - (b?.order_index || 0))
     .map(normalizeLesson);
 
