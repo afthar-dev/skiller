@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { Button } from "../components/ui/button";
@@ -14,31 +15,29 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogDescription,
 } from "../components/ui/dialog";
 import {
-  BarChart3,
-  Heart,
-  MessageCircle,
-  Users,
   BookOpen,
+  Heart,
+  ImagePlus,
   Megaphone,
-  Trash2,
+  MessageCircle,
   Pause,
   Play,
   Plus,
-  ImagePlus,
+  Trash2,
   TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { uploadFile, fileSrc } from "../lib/upload";
-import { Link } from "react-router-dom";
 import FutureFeatures from "../components/FutureFeatures";
 import { futureFeatures } from "../config/futureFeatures";
 import { useCourseStore } from "../store/courseStore";
+import { CourseManagerSection } from "./CourseManager";
 
 function Stat({ label, value, icon: Icon }) {
   return (
@@ -56,25 +55,23 @@ function Stat({ label, value, icon: Icon }) {
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const fetchCourses = useCourseStore((state) => state.fetchCourses);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const createCourse = useCourseStore((state) => state.createCourse);
   const [stats, setStats] = useState(null);
   // FUTURE_FEATURE: social post state and its source UI are preserved below for later reactivation.
   const [posts, setPosts] = useState([]);
-  const [courses, setCourses] = useState([]);
   // FUTURE_FEATURE: advertising state and its source UI are preserved below for later reactivation.
   const [ads, setAds] = useState([]);
 
   const [courseOpen, setCourseOpen] = useState(false);
   // FUTURE_FEATURE: advertising dialog state is intentionally inactive.
   const [adOpen, setAdOpen] = useState(false);
+  const activeTab =
+    searchParams.get("tab") === "courses" ? "courses" : "overview";
 
   const loadAll = async () => {
-    const [s, courseItems] = await Promise.all([
-      api.get("/dashboard/stats"),
-      fetchCourses(),
-    ]);
-    setStats(s.data);
-    setCourses(courseItems);
+    const [statsResponse] = await Promise.all([api.get("/dashboard/stats")]);
+    setStats(statsResponse.data);
     // FUTURE_FEATURE: keep the former post/ad API calls disabled until those features return to scope.
     // setPosts((await api.get("/dashboard/posts")).data);
     // setAds((await api.get("/ads/mine")).data);
@@ -82,11 +79,10 @@ export default function Dashboard() {
 
   useEffect(() => {
     loadAll().catch(() => {});
-  }, [user?.id, fetchCourses]);
+  }, [user?.id]);
 
   /* FUTURE_FEATURE: preserve post and advertising mutations for later reactivation.
     const deletePost = async (id) => {
-        if (!window.confirm("Delete this post?")) return;
         try {
             await api.delete(`/posts/${id}`);
             toast.success("Post deleted");
@@ -107,7 +103,6 @@ export default function Dashboard() {
     };
 
     const deleteAd = async (id) => {
-        if (!window.confirm("Delete this ad?")) return;
         try {
             await api.delete(`/ads/${id}`);
             toast.success("Ad deleted");
@@ -166,7 +161,19 @@ export default function Dashboard() {
         </div>
       )}
 
-      <Tabs defaultValue="overview" className="w-full">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          const nextParams = new URLSearchParams(searchParams);
+          if (value === "courses") {
+            nextParams.set("tab", "courses");
+          } else {
+            nextParams.delete("tab");
+          }
+          setSearchParams(nextParams, { replace: true });
+        }}
+        className="w-full"
+      >
         <TabsList
           className="w-full justify-start overflow-x-auto rounded-full bg-secondary p-1"
           data-testid="dashboard-tabs"
@@ -224,7 +231,7 @@ export default function Dashboard() {
                                     </div>
                                 </div>
                                 <div className="mt-3 text-xs text-muted-foreground">
-                                    Spend: ₹{stats.ad_spend.toLocaleString("en-IN")}
+                                    Spend: Rs {stats.ad_spend.toLocaleString("en-IN")}
                                 </div>
                             </div>
                             <div className="rounded-2xl border border-border p-5">
@@ -277,14 +284,14 @@ export default function Dashboard() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-              {posts.map((p) => (
+              {posts.map((post) => (
                 <div
-                  key={p.id}
+                  key={post.id}
                   className="overflow-hidden rounded-2xl border border-border"
                 >
-                  <Link to={`/p/${p.id}`} className="block aspect-square">
+                  <Link to={`/p/${post.id}`} className="block aspect-square">
                     <img
-                      src={fileSrc(p.media)}
+                      src={fileSrc(post.media)}
                       alt=""
                       className="h-full w-full object-cover"
                     />
@@ -292,15 +299,16 @@ export default function Dashboard() {
                   <div className="flex items-center justify-between p-2 text-xs">
                     <div className="flex items-center gap-3 text-muted-foreground">
                       <span className="flex items-center gap-1">
-                        <Heart size={12} /> {(p.likes || []).length}
+                        <Heart size={12} /> {(post.likes || []).length}
                       </span>
                       <span className="flex items-center gap-1">
-                        <MessageCircle size={12} /> {(p.comments || []).length}
+                        <MessageCircle size={12} />{" "}
+                        {(post.comments || []).length}
                       </span>
                     </div>
                     <button
-                      onClick={() => deletePost(p.id)}
-                      data-testid={`delete-post-${p.id}`}
+                      onClick={() => deletePost(post.id)}
+                      data-testid={`delete-post-${post.id}`}
                       className="text-muted-foreground hover:text-destructive"
                     >
                       <Trash2 size={14} />
@@ -313,54 +321,7 @@ export default function Dashboard() {
         </TabsContent>
 
         <TabsContent value="courses" className="mt-6">
-          {courses.length === 0 ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">
-              No courses yet. Click "New course" to publish your first one.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {courses.map((c) => (
-                <div
-                  key={c.id}
-                  className="overflow-hidden rounded-2xl border border-border"
-                >
-                  <img
-                    src={fileSrc(c.thumbnail)}
-                    alt=""
-                    className="aspect-video w-full object-cover"
-                  />
-                  <div className="p-4">
-                    <div className="text-xs text-muted-foreground">
-                      {c.category}
-                    </div>
-                    <div className="font-display text-base font-bold">
-                      {c.title}
-                    </div>
-                    <div className="mt-2 flex items-center justify-between">
-                      <div className="text-sm">
-                        ₹{(c.price || 0).toLocaleString("en-IN")} ·{" "}
-                        {Array.isArray(c.lesson_items)
-                          ? c.lesson_items.length
-                          : Array.isArray(c.lessons)
-                            ? c.lessons.length
-                            : Number(c.lessons || 0)}{" "}
-                        lessons
-                      </div>
-                      <button
-                        onClick={() =>
-                          window.location.assign("/dashboard/courses")
-                        }
-                        className="text-muted-foreground hover:text-primary"
-                        data-testid={`manage-course-${c.id}`}
-                      >
-                        <BookOpen size={14} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          <CourseManagerSection embedded />
         </TabsContent>
 
         <TabsContent value="ads" className="mt-6">
@@ -370,15 +331,15 @@ export default function Dashboard() {
             </div>
           ) : (
             <div className="space-y-3">
-              {ads.map((a) => (
+              {ads.map((ad) => (
                 <div
-                  key={a.id}
+                  key={ad.id}
                   className="flex flex-col gap-4 rounded-2xl border border-border p-4 md:flex-row md:items-center"
-                  data-testid={`my-ad-${a.id}`}
+                  data-testid={`my-ad-${ad.id}`}
                 >
-                  {a.media && (
+                  {ad.media && (
                     <img
-                      src={fileSrc(a.media)}
+                      src={fileSrc(ad.media)}
                       alt=""
                       className="h-20 w-20 rounded-xl object-cover"
                     />
@@ -386,39 +347,39 @@ export default function Dashboard() {
                   <div className="flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-display text-base font-bold">
-                        {a.title}
+                        {ad.title}
                       </span>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                          a.status === "active"
+                          ad.status === "active"
                             ? "bg-primary/10 text-primary"
                             : "bg-secondary text-muted-foreground"
                         }`}
                       >
-                        {a.status}
+                        {ad.status}
                       </span>
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">
-                      ₹{a.daily_budget}/day · {a.duration_days} days
+                      Rs {ad.daily_budget}/day · {ad.duration_days} days
                     </div>
                     <div className="mt-2 flex flex-wrap gap-3 text-xs">
                       <span>
-                        Impr <b>{a.impressions}</b>
+                        Impr <b>{ad.impressions}</b>
                       </span>
                       <span>
-                        Clicks <b>{a.clicks}</b>
+                        Clicks <b>{ad.clicks}</b>
                       </span>
                       <span>
                         CTR{" "}
                         <b>
-                          {a.impressions
-                            ? ((a.clicks / a.impressions) * 100).toFixed(1)
+                          {ad.impressions
+                            ? ((ad.clicks / ad.impressions) * 100).toFixed(1)
                             : 0}
                           %
                         </b>
                       </span>
                       <span>
-                        Spend <b>₹{a.spend}</b>
+                        Spend <b>Rs {ad.spend}</b>
                       </span>
                     </div>
                   </div>
@@ -426,11 +387,11 @@ export default function Dashboard() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => toggleAd(a)}
+                      onClick={() => toggleAd(ad)}
                       className="rounded-full"
-                      data-testid={`toggle-ad-${a.id}`}
+                      data-testid={`toggle-ad-${ad.id}`}
                     >
-                      {a.status === "active" ? (
+                      {ad.status === "active" ? (
                         <>
                           <Pause size={12} className="mr-1" /> Pause
                         </>
@@ -443,7 +404,7 @@ export default function Dashboard() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => deleteAd(a.id)}
+                      onClick={() => deleteAd(ad.id)}
                       className="rounded-full text-destructive hover:text-destructive"
                     >
                       <Trash2 size={12} />
@@ -460,6 +421,7 @@ export default function Dashboard() {
         open={courseOpen}
         setOpen={setCourseOpen}
         onCreated={loadAll}
+        createCourse={createCourse}
       />
       {/* FUTURE_FEATURE: NewAdDialog remains defined below for later reactivation. */}
       {/* <NewAdDialog open={adOpen} setOpen={setAdOpen} onCreated={loadAll} /> */}
@@ -467,8 +429,7 @@ export default function Dashboard() {
   );
 }
 
-function NewCourseDialog({ open, setOpen, onCreated }) {
-  const createCourse = useCourseStore((state) => state.createCourse);
+function NewCourseDialog({ open, setOpen, onCreated, createCourse }) {
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -479,19 +440,19 @@ function NewCourseDialog({ open, setOpen, onCreated }) {
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef(null);
 
-  const upload = async (f) => {
-    if (!f) return;
+  const upload = async (file) => {
+    if (!file) return;
     try {
-      const r = await uploadFile(f);
-      setThumbnail(r.url);
+      const response = await uploadFile(file);
+      setThumbnail(response.url);
       toast.success("Thumbnail uploaded");
     } catch {
       toast.error("Upload failed");
     }
   };
 
-  const submit = async (e) => {
-    e.preventDefault();
+  const submit = async (event) => {
+    event.preventDefault();
     setSubmitting(true);
     try {
       await createCourse({ course: { ...form, thumbnail }, lessons: [] });
@@ -505,8 +466,8 @@ function NewCourseDialog({ open, setOpen, onCreated }) {
       });
       setThumbnail("");
       onCreated?.();
-    } catch (err) {
-      toast.error(err.response?.data?.detail || "Failed");
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed");
     } finally {
       setSubmitting(false);
     }
@@ -526,7 +487,9 @@ function NewCourseDialog({ open, setOpen, onCreated }) {
             <Label>Title</Label>
             <Input
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              onChange={(event) =>
+                setForm({ ...form, title: event.target.value })
+              }
               required
               className="rounded-xl"
               data-testid="course-title-input"
@@ -536,8 +499,8 @@ function NewCourseDialog({ open, setOpen, onCreated }) {
             <Label>Description</Label>
             <Textarea
               value={form.description}
-              onChange={(e) =>
-                setForm({ ...form, description: e.target.value })
+              onChange={(event) =>
+                setForm({ ...form, description: event.target.value })
               }
               rows={3}
               className="rounded-xl"
@@ -545,11 +508,13 @@ function NewCourseDialog({ open, setOpen, onCreated }) {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <Label>Price ₹</Label>
+              <Label>Price Rs</Label>
               <Input
                 type="number"
                 value={form.price}
-                onChange={(e) => setForm({ ...form, price: +e.target.value })}
+                onChange={(event) =>
+                  setForm({ ...form, price: +event.target.value })
+                }
                 className="rounded-xl"
               />
             </div>
@@ -557,7 +522,9 @@ function NewCourseDialog({ open, setOpen, onCreated }) {
               <Label>Category</Label>
               <Input
                 value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                onChange={(event) =>
+                  setForm({ ...form, category: event.target.value })
+                }
                 className="rounded-xl"
               />
             </div>
@@ -586,7 +553,7 @@ function NewCourseDialog({ open, setOpen, onCreated }) {
                 type="file"
                 accept="image/*"
                 hidden
-                onChange={(e) => upload(e.target.files?.[0])}
+                onChange={(event) => upload(event.target.files?.[0])}
               />
             </div>
           </div>
@@ -605,7 +572,7 @@ function NewCourseDialog({ open, setOpen, onCreated }) {
               className="rounded-full"
               data-testid="course-submit-btn"
             >
-              {submitting ? "Publishing…" : "Publish"}
+              {submitting ? "Publishing..." : "Publish"}
             </Button>
           </DialogFooter>
         </form>
@@ -627,19 +594,19 @@ function NewAdDialog({ open, setOpen, onCreated }) {
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef(null);
 
-  const upload = async (f) => {
-    if (!f) return;
+  const upload = async (file) => {
+    if (!file) return;
     try {
-      const r = await uploadFile(f);
-      setMedia(r.url);
+      const response = await uploadFile(file);
+      setMedia(response.url);
       toast.success("Ad creative uploaded");
     } catch {
       toast.error("Upload failed");
     }
   };
 
-  const submit = async (e) => {
-    e.preventDefault();
+  const submit = async (event) => {
+    event.preventDefault();
     if (!media) return toast.error("Add a creative image first");
     setSubmitting(true);
     try {
@@ -656,8 +623,8 @@ function NewAdDialog({ open, setOpen, onCreated }) {
       });
       setMedia("");
       onCreated?.();
-    } catch (err) {
-      toast.error(err.response?.data?.detail || "Failed");
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed");
     } finally {
       setSubmitting(false);
     }
@@ -677,7 +644,7 @@ function NewAdDialog({ open, setOpen, onCreated }) {
             <Label>Headline</Label>
             <Input
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              onChange={(event) => setForm({ ...form, title: event.target.value })}
               required
               className="rounded-xl"
               data-testid="ad-title-input"
@@ -687,7 +654,9 @@ function NewAdDialog({ open, setOpen, onCreated }) {
             <Label>Caption</Label>
             <Textarea
               value={form.caption}
-              onChange={(e) => setForm({ ...form, caption: e.target.value })}
+              onChange={(event) =>
+                setForm({ ...form, caption: event.target.value })
+              }
               rows={2}
               className="rounded-xl"
             />
@@ -717,7 +686,7 @@ function NewAdDialog({ open, setOpen, onCreated }) {
                 type="file"
                 accept="image/*"
                 hidden
-                onChange={(e) => upload(e.target.files?.[0])}
+                onChange={(event) => upload(event.target.files?.[0])}
               />
             </div>
           </div>
@@ -726,8 +695,8 @@ function NewAdDialog({ open, setOpen, onCreated }) {
               <Label>CTA label</Label>
               <Input
                 value={form.cta_label}
-                onChange={(e) =>
-                  setForm({ ...form, cta_label: e.target.value })
+                onChange={(event) =>
+                  setForm({ ...form, cta_label: event.target.value })
                 }
                 className="rounded-xl"
               />
@@ -736,18 +705,20 @@ function NewAdDialog({ open, setOpen, onCreated }) {
               <Label>CTA URL</Label>
               <Input
                 value={form.cta_url}
-                onChange={(e) => setForm({ ...form, cta_url: e.target.value })}
-                placeholder="https://…"
+                onChange={(event) =>
+                  setForm({ ...form, cta_url: event.target.value })
+                }
+                placeholder="https://..."
                 className="rounded-xl"
               />
             </div>
             <div className="space-y-1">
-              <Label>Daily budget ₹</Label>
+              <Label>Daily budget Rs</Label>
               <Input
                 type="number"
                 value={form.daily_budget}
-                onChange={(e) =>
-                  setForm({ ...form, daily_budget: +e.target.value })
+                onChange={(event) =>
+                  setForm({ ...form, daily_budget: +event.target.value })
                 }
                 className="rounded-xl"
               />
@@ -757,8 +728,8 @@ function NewAdDialog({ open, setOpen, onCreated }) {
               <Input
                 type="number"
                 value={form.duration_days}
-                onChange={(e) =>
-                  setForm({ ...form, duration_days: +e.target.value })
+                onChange={(event) =>
+                  setForm({ ...form, duration_days: +event.target.value })
                 }
                 className="rounded-xl"
               />
@@ -779,7 +750,7 @@ function NewAdDialog({ open, setOpen, onCreated }) {
               className="rounded-full"
               data-testid="ad-submit-btn"
             >
-              {submitting ? "Launching…" : "Launch ad"}
+              {submitting ? "Launching..." : "Launch ad"}
             </Button>
           </DialogFooter>
         </form>

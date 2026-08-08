@@ -21,11 +21,15 @@ import {
 } from "../components/ui/dialog";
 import { Plus, Mail, Trash2, Briefcase, BookOpen } from "lucide-react";
 import { toast } from "sonner";
+import DeleteConfirmModal from "../components/DeleteConfirmModal";
 
 export default function CRM() {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [openGig, setOpenGig] = useState(false);
+    const [targetGig, setTargetGig] = useState(null);
+    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [deletingGig, setDeletingGig] = useState(false);
 
     const load = async () => {
         try {
@@ -50,14 +54,24 @@ export default function CRM() {
         }
     };
 
-    const deleteGig = async (id) => {
-        if (!window.confirm("Delete this gig and all applications?")) return;
+    const requestDeleteGig = (gig) => {
+        setTargetGig(gig);
+        setDeleteModalOpen(true);
+    };
+
+    const confirmDeleteGig = async () => {
+        if (!targetGig) return;
+        setDeletingGig(true);
         try {
-            await api.delete(`/gigs/${id}`);
+            await api.delete(`/gigs/${targetGig.id}`);
             toast.success("Gig deleted");
+            setDeleteModalOpen(false);
+            setTargetGig(null);
             load();
         } catch {
             toast.error("Could not delete");
+        } finally {
+            setDeletingGig(false);
         }
     };
 
@@ -123,7 +137,7 @@ export default function CRM() {
                                         </div>
                                     </div>
                                     <button
-                                        onClick={() => deleteGig(b.gig.id)}
+                                        onClick={() => requestDeleteGig(b.gig)}
                                         className="text-muted-foreground hover:text-destructive"
                                         data-testid={`crm-delete-gig-${b.gig.id}`}
                                     >
@@ -269,6 +283,17 @@ export default function CRM() {
             </Tabs>
 
             <NewGigDialog open={openGig} setOpen={setOpenGig} onCreated={load} />
+
+            <DeleteConfirmModal
+                open={deleteModalOpen}
+                onClose={() => !deletingGig && setDeleteModalOpen(false)}
+                onConfirm={confirmDeleteGig}
+                title="Delete Gig"
+                description="Are you sure you want to delete this gig? All received applicant submissions will be removed."
+                itemName={targetGig?.title}
+                confirmText="Delete Gig"
+                loading={deletingGig}
+            />
         </div>
     );
 }

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookOpen, Edit3, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -6,13 +6,18 @@ import { formatApiError } from "../lib/api";
 import { fileSrc } from "../lib/upload";
 import { Button } from "../components/ui/button";
 import { useCourseStore } from "../store/courseStore";
+import DeleteConfirmModal from "../components/DeleteConfirmModal";
 
-const money = (amount) => `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+const money = (amount) => `Rs ${Number(amount || 0).toLocaleString("en-IN")}`;
 
-export default function CourseManager() {
+export function CourseManagerSection({ embedded = false }) {
   const courses = useCourseStore((state) => state.courses);
   const loading = useCourseStore((state) => state.loading);
   const fetchCourses = useCourseStore((state) => state.fetchCourses);
+  const deleteCourse = useCourseStore((state) => state.deleteCourse);
+  const [targetCourse, setTargetCourse] = useState(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     fetchCourses().catch((error) => {
@@ -22,6 +27,29 @@ export default function CourseManager() {
       );
     });
   }, [fetchCourses]);
+
+  const requestDelete = (course) => {
+    setTargetCourse(course);
+    setDeleteModalOpen(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!targetCourse) return;
+    setDeleting(true);
+    try {
+      await deleteCourse(targetCourse.id);
+      toast.success("Course deleted successfully.");
+      setDeleteModalOpen(false);
+      setTargetCourse(null);
+    } catch (err) {
+      toast.error(
+        formatApiError(err.response?.data?.detail) ||
+          "Failed to delete course.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const enrollmentCount = (course) => course.enrollments ?? course.students ?? 0;
   const lessonCount = (course) =>
@@ -34,15 +62,21 @@ export default function CourseManager() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6" data-testid="course-manager-page">
+    <div data-testid={embedded ? "course-manager-section" : "course-manager-page"}>
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-primary">
-            Creator studio
+            {embedded ? "Course manager" : "Creator studio"}
           </p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">
-            My courses
-          </h1>
+          {embedded ? (
+            <h2 className="mt-1 font-display text-2xl font-bold tracking-tight">
+              My courses
+            </h2>
+          ) : (
+            <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">
+              My courses
+            </h1>
+          )}
           <p className="mt-1 text-sm text-muted-foreground">
             Create, update and organise the courses you teach.
           </p>
@@ -141,14 +175,14 @@ export default function CourseManager() {
                       </Link>
                     </Button>
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      className="rounded-full text-muted-foreground"
-                      disabled
-                      title="Course delete endpoint is not documented."
+                      className="rounded-full text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 dark:text-rose-400"
+                      onClick={() => requestDelete(course)}
+                      data-testid={`delete-course-${course.id}`}
                     >
                       <Trash2 size={14} className="mr-1" />
-                      Delete unavailable
+                      Delete
                     </Button>
                   </div>
                 </div>
@@ -157,6 +191,25 @@ export default function CourseManager() {
           ))}
         </div>
       )}
+
+      <DeleteConfirmModal
+        open={deleteModalOpen}
+        onClose={() => !deleting && setDeleteModalOpen(false)}
+        onConfirm={confirmDelete}
+        title="Delete Course"
+        description="Are you sure you want to delete this course? All associated lessons and student access data will be permanently removed."
+        itemName={targetCourse?.title}
+        confirmText="Delete Course"
+        loading={deleting}
+      />
+    </div>
+  );
+}
+
+export default function CourseManager() {
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6">
+      <CourseManagerSection />
     </div>
   );
 }

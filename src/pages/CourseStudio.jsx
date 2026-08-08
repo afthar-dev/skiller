@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { formatApiError } from "../lib/api";
 import { blankCourse, createBlankLesson } from "../lib/courseStudio";
 import CourseStudioEditor from "../components/course-studio/CourseStudioEditor";
+import DeleteConfirmModal from "../components/DeleteConfirmModal";
+import ConfirmModal from "../components/ConfirmModal";
 import { useCourseStore } from "../store/courseStore";
 
 export default function CourseStudio() {
@@ -12,6 +14,7 @@ export default function CourseStudio() {
   const navigate = useNavigate();
   const fetchCourseStudio = useCourseStore((state) => state.fetchCourseStudio);
   const saveCourseStudio = useCourseStore((state) => state.saveCourseStudio);
+  const deleteCourse = useCourseStore((state) => state.deleteCourse);
   const studioLoading = useCourseStore((state) => state.studioLoading);
   const studioSaving = useCourseStore((state) => state.studioSaving);
   const clearStudioError = useCourseStore((state) => state.clearStudioError);
@@ -20,6 +23,28 @@ export default function CourseStudio() {
   const [initial, setInitial] = useState("");
   const [originalLessonIds, setOriginalLessonIds] = useState([]);
   const [errors, setErrors] = useState({});
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [discardModalOpen, setDiscardModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const confirmDeleteCourse = async () => {
+    if (!isEditing || !courseId) return;
+
+    setDeleting(true);
+    try {
+      await deleteCourse(courseId);
+      toast.success("Course deleted successfully.");
+      setDeleteModalOpen(false);
+      navigate("/dashboard/courses");
+    } catch (error) {
+      toast.error(
+        formatApiError(error.response?.data?.detail) ||
+          "Could not delete course.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const snapshot = useMemo(
     () =>
@@ -116,9 +141,16 @@ export default function CourseStudio() {
     setLessons((items) => [...items, createBlankLesson(items.length + 1)]);
 
   const leave = () => {
-    if (!dirty || window.confirm("Discard your unsaved course changes?")) {
+    if (!dirty) {
       navigate("/dashboard/courses");
+      return;
     }
+    setDiscardModalOpen(true);
+  };
+
+  const confirmDiscard = () => {
+    setDiscardModalOpen(false);
+    navigate("/dashboard/courses");
   };
 
   const validate = () => {
@@ -156,7 +188,7 @@ export default function CourseStudio() {
         lessons,
         originalLessonIds,
       });
-      toast.success(isEditing ? "Lesson changes saved." : "Course published.");
+      toast.success(isEditing ? "Course details and lessons updated." : "Course published.");
       navigate("/dashboard/courses");
     } catch (error) {
       toast.error(
@@ -175,21 +207,47 @@ export default function CourseStudio() {
   }
 
   return (
-    <CourseStudioEditor
-      course={course}
-      lessons={lessons}
-      errors={errors}
-      dirty={dirty}
-      saving={studioSaving}
-      isEditing={isEditing}
-      courseDetailsDisabled={isEditing}
-      onCancel={leave}
-      onSubmit={submit}
-      onCourseChange={updateCourse}
-      onAddLesson={addLesson}
-      onLessonChange={updateLesson}
-      onLessonMove={moveLesson}
-      onLessonRemove={removeLesson}
-    />
+    <>
+      <CourseStudioEditor
+        course={course}
+        lessons={lessons}
+        errors={errors}
+        dirty={dirty}
+        saving={studioSaving}
+        deleting={deleting}
+        isEditing={isEditing}
+        courseDetailsDisabled={false}
+        onCancel={leave}
+        onSubmit={submit}
+        onDeleteCourse={() => setDeleteModalOpen(true)}
+        onCourseChange={updateCourse}
+        onAddLesson={addLesson}
+        onLessonChange={updateLesson}
+        onLessonMove={moveLesson}
+        onLessonRemove={removeLesson}
+      />
+
+      <DeleteConfirmModal
+        open={deleteModalOpen}
+        onClose={() => !deleting && setDeleteModalOpen(false)}
+        onConfirm={confirmDeleteCourse}
+        title="Delete Course"
+        description="Are you sure you want to delete this course? All associated lessons and student access data will be permanently removed."
+        itemName={course?.title}
+        confirmText="Delete Course"
+        loading={deleting}
+      />
+
+      <ConfirmModal
+        open={discardModalOpen}
+        onClose={() => setDiscardModalOpen(false)}
+        onConfirm={confirmDiscard}
+        title="Discard Unsaved Changes?"
+        description="You have unsaved changes in this course. If you leave now, your changes will be lost."
+        confirmText="Discard Changes"
+        cancelText="Keep Editing"
+        variant="warning"
+      />
+    </>
   );
 }

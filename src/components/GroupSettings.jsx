@@ -6,6 +6,7 @@ import { uploadFile } from "../lib/upload";
 import { toast } from "sonner";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import ConfirmModal from "./ConfirmModal";
 
 export default function GroupSettings({ group, onClose, onUpdated }) {
     const { user } = useAuth();
@@ -15,6 +16,8 @@ export default function GroupSettings({ group, onClose, onUpdated }) {
     const [avatar, setAvatar] = useState(group.avatar_url || "");
     const [newMember, setNewMember] = useState("");
     const [saving, setSaving] = useState(false);
+    const [leaveModalOpen, setLeaveModalOpen] = useState(false);
+    const [leaving, setLeaving] = useState(false);
 
     const isAdmin = (group.admins || []).includes(user?.id);
     const isDM = !!group.is_dm;
@@ -74,14 +77,18 @@ export default function GroupSettings({ group, onClose, onUpdated }) {
         }
     };
 
-    const leave = async () => {
-        if (!window.confirm(isDM ? "Close this DM?" : "Leave this group?")) return;
+    const confirmLeave = async () => {
+        setLeaving(true);
         try {
             await api.delete(`/community/groups/${group.id}/members/${user.id}`);
             toast.success(isDM ? "DM closed" : "You left the group");
+            setLeaveModalOpen(false);
+            onClose();
             navigate("/community");
         } catch (err) {
             toast.error(formatApiError(err.response?.data?.detail));
+        } finally {
+            setLeaving(false);
         }
     };
 
@@ -230,7 +237,7 @@ export default function GroupSettings({ group, onClose, onUpdated }) {
 
                 <div className="mt-6 border-t border-border pt-4">
                     <Button
-                        onClick={leave}
+                        onClick={() => setLeaveModalOpen(true)}
                         variant="outline"
                         className="w-full rounded-full border-rose-500/30 text-rose-600 hover:bg-rose-500/10"
                         data-testid="leave-group-btn"
@@ -240,6 +247,22 @@ export default function GroupSettings({ group, onClose, onUpdated }) {
                     </Button>
                 </div>
             </div>
+
+            <ConfirmModal
+                open={leaveModalOpen}
+                onClose={() => !leaving && setLeaveModalOpen(false)}
+                onConfirm={confirmLeave}
+                title={isDM ? "Close Direct Message?" : "Leave Group?"}
+                description={
+                    isDM
+                        ? "Are you sure you want to close this direct message conversation?"
+                        : "Are you sure you want to leave this group? You will no longer receive messages from this group."
+                }
+                itemName={group.name}
+                confirmText={isDM ? "Close Chat" : "Leave Group"}
+                variant="warning"
+                loading={leaving}
+            />
         </div>
     );
 }

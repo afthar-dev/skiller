@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/authStore";
 import { Logo } from "../components/Logo";
 import { Button } from "../components/ui/button";
@@ -11,6 +11,7 @@ import ThemeToggle from "../components/ThemeToggle";
 
 export default function Login() {
   const login = useAuthStore((state) => state.login);
+  const location = useLocation();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,6 +23,13 @@ export default function Login() {
     try {
       const user = await login(email, password);
       toast.success("Welcome back!");
+      const redirectTo = location.state?.redirectTo;
+
+      if (typeof redirectTo === "string" && redirectTo.startsWith("/")) {
+        navigate(redirectTo, { replace: true });
+        return;
+      }
+
       const isCreator = user?.role === "creator" || user?.role === "admin";
       navigate(isCreator ? "/dashboard" : "/home");
     } catch (err) {

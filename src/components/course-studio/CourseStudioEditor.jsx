@@ -13,10 +13,12 @@ export default function CourseStudioEditor({
   errors,
   dirty,
   saving,
+  deleting,
   isEditing,
   courseDetailsDisabled = false,
   onCancel,
   onSubmit,
+  onDeleteCourse,
   onCourseChange,
   onAddLesson,
   onLessonChange,
@@ -37,12 +39,25 @@ export default function CourseStudioEditor({
           <p className="mt-1 text-sm text-muted-foreground">
             {dirty
               ? "Unsaved changes"
-              : courseDetailsDisabled
-                ? "Course details are read-only. Lesson changes can be saved."
+              : isEditing
+                ? "Update course details and curriculum lessons."
                 : "Add the essentials, then build your curriculum."}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {isEditing && onDeleteCourse && (
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 dark:text-rose-400"
+              disabled={saving || deleting}
+              onClick={onDeleteCourse}
+              data-testid="delete-course-studio-btn"
+            >
+              <Trash2 size={16} className="mr-1.5" />
+              {deleting ? "Deleting..." : "Delete course"}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -51,8 +66,8 @@ export default function CourseStudioEditor({
           >
             Cancel
           </Button>
-          <Button type="submit" className="rounded-full" disabled={saving}>
-            {saving ? "Saving..." : isEditing ? "Save lessons" : "Publish course"}
+          <Button type="submit" className="rounded-full" disabled={saving || deleting}>
+            {saving ? "Saving..." : isEditing ? "Save course changes" : "Publish course"}
           </Button>
         </div>
       </div>
