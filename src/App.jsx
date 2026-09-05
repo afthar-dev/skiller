@@ -22,6 +22,7 @@ import Register from "./pages/Register";
 import Courses from "./pages/Courses";
 import CourseDetail from "./pages/CourseDetail";
 import Gigs from "./pages/Gigs";
+import GigManager from "./pages/GigManager";
 // import PostDetail from "./pages/PostDetail";
 // import NotificationsPage from "./pages/Notifications";
 import Dashboard from "./pages/Dashboard";
@@ -159,6 +160,16 @@ function AppRoutes() {
           <Shell>
             <Gigs />
           </Shell>
+        }
+      />
+      <Route
+        path="/gigs/manage"
+        element={
+          <CreatorOnly>
+            <Shell>
+              <GigManager />
+            </Shell>
+          </CreatorOnly>
         }
       />
       <Route

@@ -38,7 +38,7 @@ function buildNav(role) {
         { to: "/reels", label: "Reels", icon: Film, tid: "nav-reels" },
         { to: "/explore", label: "Explore", icon: Compass, tid: "nav-explore" },
         { to: "/courses", label: "Courses", icon: BookOpen, tid: "nav-courses" },
-        { to: "/gigs", label: "Gigs", icon: Briefcase, tid: "nav-gigs" },
+        { to: "/gigs", label: "Gigs", icon: Briefcase, tid: "nav-gigs", end: true },
         { to: "/learning", label: "My Learning", icon: GraduationCap, tid: "nav-learning" },
         { to: "/community", label: "Community", icon: MessageCircle, tid: "nav-community" },
     ];
@@ -47,10 +47,11 @@ function buildNav(role) {
         { to: "/explore", label: "Explore", icon: Compass, tid: "nav-explore" },
         { to: "/upload", label: "Upload", icon: PlusSquare, tid: "nav-upload" },
         { to: "/courses", label: "Courses", icon: BookOpen, tid: "nav-courses" },
-        { to: "/gigs", label: "Gigs", icon: Briefcase, tid: "nav-gigs" },
+        { to: "/gigs", label: "Gigs", icon: Briefcase, tid: "nav-gigs", end: true },
         { to: "/community", label: "Community", icon: MessageCircle, tid: "nav-community" },
     ];
     const creatorOnly = [
+        { to: "/gigs/manage", label: "My Gigs", icon: Briefcase, tid: "nav-my-gigs" },
         { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, tid: "nav-dashboard" },
         { to: "/insights", label: "Insights", icon: LineChart, tid: "nav-insights" },
         { to: "/crm", label: "CRM", icon: UsersRound, tid: "nav-crm" },
@@ -94,10 +95,11 @@ export default function Layout({ children }) {
                     )}
                 </div>
                 <nav className="flex flex-1 flex-col gap-0.5">
-                    {navItems.map(({ to, label, icon: Icon, tid }) => (
+                    {navItems.map(({ to, label, icon: Icon, tid, end }) => (
                         <NavLink
                             key={to}
                             to={to}
+                            end={end}
                             data-testid={tid}
                             className={({ isActive }) =>
                                 `flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
@@ -229,10 +231,11 @@ export default function Layout({ children }) {
                 className="glass fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-border px-2 py-2 md:hidden"
                 data-testid="bottom-nav"
             >
-                {mobileItems.map(({ to, label, icon: Icon, tid }) => (
+                {mobileItems.map(({ to, label, icon: Icon, tid, end }) => (
                     <NavLink
                         key={to}
                         to={to}
+                        end={end}
                         data-testid={`${tid}-mobile`}
                         className={({ isActive }) =>
                             `grid h-12 w-12 place-items-center rounded-full transition-colors ${

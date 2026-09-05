@@ -1,5 +1,11 @@
 import { create } from "zustand";
-import { api, formatApiError, setAuthToken } from "../lib/api";
+import {
+  api,
+  formatApiError,
+  setAuthToken,
+  setUnauthorizedHandler,
+  SKIP_AUTH_CHECK,
+} from "../lib/api";
 
 const TOKEN_STORAGE_KEY = "skiller_token";
 
@@ -168,3 +174,30 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 }));
+
+// A 401 can mean either "your session is gone" or "this account may not call
+// that endpoint". Only /auth/me can tell them apart, so revalidate once and sign
+// out only when the token itself is rejected. In-flight checks are shared so a
+// burst of 401s triggers a single probe.
+let sessionCheck = null;
+
+setUnauthorizedHandler(() => {
+  const state = useAuthStore.getState();
+  if (!state.token && !state.user) return;
+  if (sessionCheck) return;
+
+  sessionCheck = api
+    .get("/auth/me", { [SKIP_AUTH_CHECK]: true })
+    .then(({ data }) => {
+      // Session is fine; the 401 was scoped to that one endpoint.
+      useAuthStore.setState({ user: data });
+    })
+    .catch((error) => {
+      if (error.response?.status === 401) {
+        useAuthStore.getState().clearAuth();
+      }
+    })
+    .finally(() => {
+      sessionCheck = null;
+    });
+});
