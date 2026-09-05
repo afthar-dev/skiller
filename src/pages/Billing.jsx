@@ -1,249 +1,269 @@
-import { useEffect, useState } from "react";
-import { Crown, Check, Sparkles, Lock, Coins } from "lucide-react";
-import { api, formatApiError } from "../lib/api";
-import { Button } from "../components/ui/button";
+import { useEffect, useMemo } from "react";
+import { AlertCircle, BookOpen, CalendarClock, Crown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../context/AuthContext";
+import {
+  useSubscriptionStore,
+  audienceForRole,
+  purchasablePlans,
+} from "../store/subscriptionStore";
+import { Button } from "../components/ui/button";
+import { Skeleton } from "../components/ui/skeleton";
 
-// Inject the Razorpay Checkout JS once and reuse globally.
-let _rzpScriptPromise = null;
-function loadRazorpay() {
-    if (_rzpScriptPromise) return _rzpScriptPromise;
-    _rzpScriptPromise = new Promise((resolve, reject) => {
-        if (window.Razorpay) return resolve(window.Razorpay);
-        const s = document.createElement("script");
-        s.src = "https://checkout.razorpay.com/v1/checkout.js";
-        s.async = true;
-        s.onload = () => resolve(window.Razorpay);
-        s.onerror = () => {
-            _rzpScriptPromise = null;
-            reject(new Error("Could not load Razorpay"));
-        };
-        document.body.appendChild(s);
-    });
-    return _rzpScriptPromise;
-}
+const money = (amount) => `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+
+const formatDate = (value) => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      });
+};
+
+const perLabel = (days) => {
+  if (days === 30) return "month";
+  if (days === 365) return "year";
+  return `${days} days`;
+};
 
 export default function Billing() {
-    const { user } = useAuth();
-    const [plans, setPlans] = useState([]);
-    const [meta, setMeta] = useState({ trial_days: 30, referral_reward_tokens: 500 });
-    const [me, setMe] = useState(null);
-    const [wallet, setWallet] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [paying, setPaying] = useState(false);
+  const { user } = useAuth();
 
-    const load = async () => {
-        try {
-            setLoading(true);
-            const [p, m, w] = await Promise.all([
-                api.get("/billing/plans"),
-                api.get("/billing/me"),
-                api.get("/wallet/me"),
-            ]);
-            setPlans(p.data.plans);
-            setMeta({ trial_days: p.data.trial_days, referral_reward_tokens: p.data.referral_reward_tokens });
-            setMe(m.data);
-            setWallet(w.data.wallet);
-        } catch (err) {
-            toast.error(formatApiError(err.response?.data?.detail));
-        } finally {
-            setLoading(false);
-        }
-    };
+  const plans = useSubscriptionStore((state) => state.plans);
+  const billing = useSubscriptionStore((state) => state.billing);
+  const plansLoading = useSubscriptionStore((state) => state.plansLoading);
+  const billingLoading = useSubscriptionStore((state) => state.billingLoading);
+  const checkingOutPlanId = useSubscriptionStore(
+    (state) => state.checkingOutPlanId,
+  );
+  const plansError = useSubscriptionStore((state) => state.plansError);
+  const billingError = useSubscriptionStore((state) => state.billingError);
+  const loadAll = useSubscriptionStore((state) => state.loadAll);
+  const fetchPlans = useSubscriptionStore((state) => state.fetchPlans);
+  const fetchBillingState = useSubscriptionStore(
+    (state) => state.fetchBillingState,
+  );
+  const startCheckout = useSubscriptionStore((state) => state.startCheckout);
 
-    useEffect(() => {
-        load();
-    }, []);
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
 
-    const checkout = async (plan_id, pay_with) => {
-        try {
-            setPaying(true);
-            const { data } = await api.post("/billing/checkout", { plan_id, pay_with });
+  const audience = audienceForRole(user?.role);
+  const available = useMemo(
+    () => purchasablePlans(plans, audience),
+    [plans, audience],
+  );
 
-            if (data.status === "paid") {
-                toast.success("Subscription active 🎉");
-                await load();
-                return;
-            }
-            if (data.status === "mock") {
-                toast.message("Coming soon", { description: data.message });
-                return;
-            }
-            if (data.status === "order_created" && data.provider === "razorpay") {
-                const Razorpay = await loadRazorpay();
-                if (!Razorpay) {
-                    toast.error("Could not open Razorpay checkout");
-                    return;
-                }
-                await new Promise((resolve) => {
-                    const rzp = new Razorpay({
-                        key: data.key_id,
-                        amount: data.amount,
-                        currency: data.currency,
-                        name: "Skiller",
-                        description: data.plan_name,
-                        order_id: data.order_id,
-                        prefill: {
-                            name: data.prefill?.name || user?.name || "",
-                            email: data.prefill?.email || user?.email || "",
-                        },
-                        notes: data.notes || {},
-                        theme: { color: "#B91C1C" },
-                        modal: {
-                            ondismiss: () => {
-                                toast.message("Checkout closed");
-                                resolve();
-                            },
-                        },
-                        handler: async (response) => {
-                            try {
-                                const verify = await api.post("/billing/verify-payment", {
-                                    razorpay_order_id: response.razorpay_order_id,
-                                    razorpay_payment_id: response.razorpay_payment_id,
-                                    razorpay_signature: response.razorpay_signature,
-                                });
-                                if (verify.data.status === "paid" || verify.data.status === "already_paid") {
-                                    toast.success("Payment verified · subscription active 🎉");
-                                    await load();
-                                } else {
-                                    toast.error("Verification failed");
-                                }
-                            } catch (err) {
-                                toast.error(formatApiError(err.response?.data?.detail) || "Verification failed");
-                            } finally {
-                                resolve();
-                            }
-                        },
-                    });
-                    rzp.on?.("payment.failed", (resp) => {
-                        toast.error(`Payment failed: ${resp.error?.description || "unknown"}`);
-                        resolve();
-                    });
-                    rzp.open();
-                });
-                return;
-            }
-            toast.message(data.message || "Unknown response");
-        } catch (err) {
-            toast.error(formatApiError(err.response?.data?.detail));
-        } finally {
-            setPaying(false);
-        }
-    };
+  const isPremium = Boolean(billing?.is_premium);
+  const daysLeft = Number(billing?.days_left ?? 0);
+  const renewalDate = formatDate(billing?.premium_until);
+  const expiringSoon = isPremium && daysLeft <= 7;
 
-    if (loading)
-        return <div className="py-20 text-center text-muted-foreground" data-testid="billing-loading">Loading plans…</div>;
+  const buy = async (plan) => {
+    try {
+      const result = await startCheckout(plan, user || {});
+      if (result?.status === "paid") {
+        toast.success("Payment verified. Subscription active.");
+      } else if (result?.status === "cancelled") {
+        toast.message("Checkout closed.");
+      } else if (result?.status === "mock") {
+        toast.message("Coming soon", { description: result.message });
+      } else if (result?.status === "unknown") {
+        toast.error(result.message);
+      }
+    } catch {
+      toast.error(
+        useSubscriptionStore.getState().checkoutError || "Checkout failed",
+      );
+    }
+  };
 
-    const tokenBalance = wallet?.balance || 0;
-
-    return (
-        <div className="mx-auto max-w-5xl px-4 py-6" data-testid="billing-page">
-            {/* Status hero */}
-            <div className={`overflow-hidden rounded-3xl border p-6 md:p-8 ${
-                me?.is_premium
-                    ? "border-primary/30 bg-gradient-to-br from-primary/15 via-primary/5 to-background"
-                    : "border-border bg-secondary/40"
-            }`}>
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <div className="text-xs font-bold uppercase tracking-widest text-primary">
-                            Your subscription
-                        </div>
-                        <h1 className="mt-1 font-display text-2xl font-extrabold md:text-3xl" data-testid="billing-status">
-                            {me?.is_premium ? (
-                                <>Premium · <span className="text-primary">{me.days_left} days left</span></>
-                            ) : (
-                                "Trial expired"
-                            )}
-                        </h1>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            {me?.is_premium
-                                ? `All premium tools unlocked until ${new Date(me.premium_until).toLocaleDateString("en-IN")}.`
-                                : "Reactivate with a Skiller Trial Active plan or use your tokens."}
-                        </p>
-                    </div>
-                    <div className="rounded-2xl border border-border bg-background/80 px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5 text-xs uppercase tracking-widest text-muted-foreground">
-                            <Coins size={12} /> Token wallet
-                        </div>
-                        <div className="font-display text-2xl font-extrabold" data-testid="billing-token-balance">
-                            {tokenBalance.toLocaleString("en-IN")}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div className="mt-6 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                Plans
-            </div>
-            <div className="mt-2 grid grid-cols-1 gap-4 md:grid-cols-3" data-testid="billing-plans">
-                {plans.map((p) => (
-                    <div
-                        key={p.id}
-                        className={`relative rounded-2xl border bg-card p-5 ${
-                            p.active ? "border-primary shadow-xl" : "border-border opacity-80"
-                        }`}
-                        data-testid={`billing-plan-${p.id}`}
-                    >
-                        {p.active && (
-                            <span className="absolute -top-2 right-4 rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-primary-foreground">
-                                Live
-                            </span>
-                        )}
-                        {p.coming_soon && (
-                            <span className="absolute -top-2 right-4 inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                                <Lock size={10} /> Soon
-                            </span>
-                        )}
-                        <div className="flex items-center gap-2 font-display text-lg font-bold">
-                            <Crown size={16} className="text-primary" /> {p.name}
-                        </div>
-                        <div className="mt-3 flex items-baseline gap-1">
-                            <span className="font-display text-3xl font-extrabold">₹{p.price_inr.toLocaleString("en-IN")}</span>
-                            <span className="text-xs text-muted-foreground">/ {p.duration_days} days</span>
-                        </div>
-                        <ul className="mt-4 space-y-1.5 text-sm">
-                            {p.perks.map((perk) => (
-                                <li key={perk} className="flex items-start gap-2">
-                                    <Check size={14} className="mt-0.5 shrink-0 text-emerald-500" />
-                                    <span>{perk}</span>
-                                </li>
-                            ))}
-                        </ul>
-                        <div className="mt-5 grid grid-cols-1 gap-1.5">
-                            <Button
-                                disabled={!p.active || paying}
-                                onClick={() => checkout(p.id, "razorpay")}
-                                className="rounded-full"
-                                data-testid={`subscribe-razorpay-${p.id}`}
-                            >
-                                {p.active ? "Pay with Razorpay" : "Coming soon"}
-                            </Button>
-                            <Button
-                                disabled={!p.active || paying || tokenBalance < p.price_inr}
-                                variant="outline"
-                                onClick={() => checkout(p.id, "tokens")}
-                                className="rounded-full"
-                                data-testid={`subscribe-tokens-${p.id}`}
-                            >
-                                <Coins size={12} className="mr-1.5" />
-                                Pay with {p.price_inr.toLocaleString("en-IN")} tokens
-                            </Button>
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            <div className="mt-6 rounded-2xl border border-dashed border-border bg-secondary/20 p-5 text-sm">
-                <div className="flex items-center gap-2 font-semibold">
-                    <Sparkles size={14} className="text-primary" /> Refer & earn
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                    Earn <strong>{meta.referral_reward_tokens} tokens</strong> (≈ ₹{meta.referral_reward_tokens})
-                    every time a friend joins via your code and starts a paid subscription. Tokens redeem here.
-                </p>
-            </div>
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-6" data-testid="billing-page">
+      {/* Current status */}
+      {billingLoading && !billing ? (
+        <div className="rounded-3xl border border-border p-6 md:p-8">
+          <Skeleton className="h-3 w-32" />
+          <Skeleton className="mt-3 h-8 w-64" />
+          <Skeleton className="mt-2 h-4 w-80" />
         </div>
-    );
+      ) : billingError ? (
+        <div
+          className="rounded-3xl border border-destructive/30 bg-destructive/5 p-6 md:p-8"
+          data-testid="billing-status-error"
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
+            <AlertCircle size={16} /> Could not load your subscription status
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{billingError}</p>
+          <Button
+            variant="outline"
+            className="mt-4 rounded-full"
+            onClick={() => fetchBillingState().catch(() => {})}
+            data-testid="billing-status-retry"
+          >
+            Try again
+          </Button>
+        </div>
+      ) : (
+        <div
+          className={`overflow-hidden rounded-3xl border p-6 md:p-8 ${
+            isPremium
+              ? expiringSoon
+                ? "border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-background"
+                : "border-primary/30 bg-gradient-to-br from-primary/15 via-primary/5 to-background"
+              : "border-border bg-secondary/40"
+          }`}
+        >
+          <div className="text-xs font-bold uppercase tracking-widest text-primary">
+            Your subscription
+          </div>
+          <h1
+            className="mt-1 font-display text-2xl font-extrabold md:text-3xl"
+            data-testid="billing-status"
+          >
+            {isPremium ? (
+              <>
+                Active ·{" "}
+                <span className={expiringSoon ? "text-amber-600" : "text-primary"}>
+                  {daysLeft} {daysLeft === 1 ? "day" : "days"} left
+                </span>
+              </>
+            ) : (
+              "No active subscription"
+            )}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isPremium
+              ? renewalDate
+                ? `Your ${billing?.plan || "plan"} runs until ${renewalDate}.`
+                : `You are on the ${billing?.plan || "current"} plan.`
+              : "Choose a plan below to publish courses and unlock creator tools."}
+          </p>
+          {isPremium && (
+            <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-border bg-background/70 px-3 py-1 text-xs text-muted-foreground">
+              <CalendarClock size={12} />
+              Plan: <span className="font-semibold text-foreground">{billing?.plan}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Plans */}
+      <div className="mt-8 flex items-end justify-between gap-3">
+        <div>
+          <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+            Plans
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {audience === "institution"
+              ? "Institution plans, billed to your organisation."
+              : "Creator plans. Prices and durations come from the server."}
+          </p>
+        </div>
+      </div>
+
+      {plansLoading && plans.length === 0 ? (
+        <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2" data-testid="billing-plans-loading">
+          {[0, 1].map((key) => (
+            <div key={key} className="rounded-2xl border border-border p-5">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="mt-4 h-9 w-32" />
+              <Skeleton className="mt-5 h-10 w-full" />
+            </div>
+          ))}
+        </div>
+      ) : plansError ? (
+        <div
+          className="mt-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-8 text-center text-sm text-destructive"
+          data-testid="billing-plans-error"
+        >
+          <p>{plansError}</p>
+          <Button
+            variant="outline"
+            className="mt-4 rounded-full"
+            onClick={() => fetchPlans().catch(() => {})}
+            data-testid="billing-plans-retry"
+          >
+            Try again
+          </Button>
+        </div>
+      ) : available.length === 0 ? (
+        <div
+          className="mt-3 rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
+          data-testid="billing-plans-empty"
+        >
+          No plans are available for your account type right now.
+        </div>
+      ) : (
+        <div
+          className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2"
+          data-testid="billing-plans"
+        >
+          {available.map((plan) => {
+            const isCheckingOut = checkingOutPlanId === plan.id;
+            // Other cards stay disabled during a checkout so two orders cannot
+            // be opened at once, but only the clicked card shows the spinner.
+            const disabled = checkingOutPlanId !== null;
+            return (
+            <div
+              key={plan.id}
+              className="rounded-2xl border border-border bg-card p-5"
+              data-testid={`billing-plan-${plan.id}`}
+            >
+              <div className="flex items-center gap-2 font-display text-lg font-bold">
+                <Crown size={16} className="text-primary" /> {plan.name}
+              </div>
+
+              <div className="mt-3 flex items-baseline gap-1.5">
+                <span className="font-display text-3xl font-extrabold">
+                  {money(plan.price)}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  / {perLabel(Number(plan.duration_days))}
+                </span>
+              </div>
+
+              {/* Rendered only when the API actually sends a limit. The plan
+                  records on the deployed backend carry no max_courses today. */}
+              {plan.max_courses != null && (
+                <div
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium"
+                  data-testid={`billing-plan-limit-${plan.id}`}
+                >
+                  <BookOpen size={12} />
+                  Up to {plan.max_courses} courses
+                </div>
+              )}
+
+              <Button
+                disabled={disabled}
+                onClick={() => buy(plan)}
+                className="mt-5 w-full rounded-full"
+                data-testid={`subscribe-${plan.id}`}
+              >
+                {isCheckingOut && (
+                  <Loader2 size={14} className="mr-1.5 animate-spin" />
+                )}
+                {isCheckingOut
+                  ? "Opening checkout..."
+                  : `Subscribe · ${money(plan.price)}`}
+              </Button>
+            </div>
+            );
+          })}
+        </div>
+      )}
+
+      <p className="mt-6 text-xs text-muted-foreground">
+        Payments are processed by Razorpay and verified on the server. Your plan
+        and expiry always come from the backend.
+      </p>
+    </div>
+  );
 }
