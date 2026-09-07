@@ -289,11 +289,11 @@ function AppRoutes() {
       <Route
         path="/wallet"
         element={
-          <Protected>
+          <CreatorOnly>
             <Shell>
               <Wallet />
             </Shell>
-          </Protected>
+          </CreatorOnly>
         }
       />
       <Route

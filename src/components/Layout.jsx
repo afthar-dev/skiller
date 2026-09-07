@@ -55,9 +55,10 @@ function buildNav(role) {
         { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, tid: "nav-dashboard" },
         { to: "/insights", label: "Insights", icon: LineChart, tid: "nav-insights" },
         { to: "/crm", label: "CRM", icon: UsersRound, tid: "nav-crm" },
+        // Earnings and payouts are creator-only, so the wallet leaves the shared tail.
+        { to: "/wallet", label: "Wallet", icon: Coins, tid: "nav-wallet" },
     ];
     const tail = [
-        { to: "/wallet", label: "Wallet", icon: Coins, tid: "nav-wallet" },
         { to: "/billing", label: "Subscription", icon: Crown, tid: "nav-billing" },
         { to: "/leaderboard", label: "Leaderboard", icon: Trophy, tid: "nav-leaderboard" },
     ];

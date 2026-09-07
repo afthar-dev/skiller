@@ -1,242 +1,447 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Coins, Users, Copy, ArrowUpRight, ArrowDownRight, Megaphone, BookOpen, Sparkles, Crown } from "lucide-react";
-import { api, formatApiError } from "../lib/api";
-import { Button } from "../components/ui/button";
+import {
+  AlertCircle,
+  ArrowUpRight,
+  Clock,
+  Info,
+  Loader2,
+  Receipt,
+  Wallet as WalletIcon,
+} from "lucide-react";
 import { toast } from "sonner";
+import {
+  useWalletStore,
+  LEDGER_LABELS,
+  WITHDRAWAL_TONE,
+} from "../store/walletStore";
+import PayoutAccountDialog from "../components/PayoutAccountDialog";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import { Skeleton } from "../components/ui/skeleton";
 
-const PURPOSES = [
-    { id: "ai_credits", label: "AI Credits", icon: Sparkles, hint: "1 token = 1 AI recommendation" },
-    { id: "ads", label: "Ad Credits", icon: Megaphone, hint: "Use to run sponsored posts" },
-    { id: "course", label: "Course", icon: BookOpen, hint: "Spend on a course of your choice" },
-];
+const money = (amount) =>
+  `₹${Number(amount || 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
+
+const when = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("en-IN");
+};
+
+// The handoff requires payout details to be masked wherever they are shown.
+const maskPayout = (account) => {
+  if (!account) return "";
+  if (account.payout_type === "upi") {
+    const upi = account.upi_id || "";
+    const [name, bank] = upi.split("@");
+    if (!bank) return upi ? `${upi.slice(0, 2)}...` : "";
+    return `${name.slice(0, 2)}${"•".repeat(Math.max(name.length - 2, 2))}@${bank}`;
+  }
+  const number = account.account_number || "";
+  return number ? `••••${number.slice(-4)}` : "";
+};
+
+const titleise = (value) =>
+  String(value || "")
+    .replace(/_/g, " ")
+    .replace(/^\w/, (c) => c.toUpperCase());
 
 export default function Wallet() {
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [redeeming, setRedeeming] = useState(false);
-    const [purpose, setPurpose] = useState("ai_credits");
-    const [amount, setAmount] = useState(50);
+  const wallet = useWalletStore((state) => state.wallet);
+  const ledger = useWalletStore((state) => state.ledger);
+  const withdrawals = useWalletStore((state) => state.withdrawals);
+  const payoutAccount = useWalletStore((state) => state.payoutAccount);
+  const payoutSupported = useWalletStore((state) => state.payoutSupported);
+  const walletLoading = useWalletStore((state) => state.walletLoading);
+  const ledgerLoading = useWalletStore((state) => state.ledgerLoading);
+  const withdrawalsLoading = useWalletStore((state) => state.withdrawalsLoading);
+  const requesting = useWalletStore((state) => state.requesting);
+  const walletError = useWalletStore((state) => state.walletError);
+  const ledgerError = useWalletStore((state) => state.ledgerError);
+  const withdrawalsError = useWalletStore((state) => state.withdrawalsError);
+  const loadAll = useWalletStore((state) => state.loadAll);
+  const fetchWallet = useWalletStore((state) => state.fetchWallet);
+  const fetchLedger = useWalletStore((state) => state.fetchLedger);
+  const fetchWithdrawals = useWalletStore((state) => state.fetchWithdrawals);
+  const requestWithdrawal = useWalletStore((state) => state.requestWithdrawal);
+  const savingPayout = useWalletStore((state) => state.savingPayout);
+  const savePayoutAccount = useWalletStore((state) => state.savePayoutAccount);
 
-    const load = async () => {
-        try {
-            setLoading(true);
-            const res = await api.get("/wallet/me");
-            setData(res.data);
-        } catch (err) {
-            toast.error(formatApiError(err.response?.data?.detail));
-        } finally {
-            setLoading(false);
-        }
-    };
+  const [amount, setAmount] = useState("");
+  const [payoutOpen, setPayoutOpen] = useState(false);
 
-    useEffect(() => {
-        load();
-    }, []);
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
 
-    const copyLink = async () => {
-        if (!data?.referral_code) return;
-        const link = `${window.location.origin}/register?ref=${data.referral_code}`;
-        try {
-            await navigator.clipboard.writeText(link);
-            toast.success("Referral link copied");
-        } catch {
-            toast.error("Could not copy");
-        }
-    };
+  const balance = Number(wallet?.balance || 0);
+  const pending = Number(wallet?.pending_balance || 0);
 
-    const redeem = async () => {
-        if (!amount || amount <= 0) return toast.error("Enter a token amount");
-        if (purpose === "course") {
-            return toast.error("Open a course page and tap 'Pay with tokens'");
-        }
-        try {
-            setRedeeming(true);
-            await api.post("/wallet/redeem", { amount: Number(amount), purpose });
-            toast.success(`${amount} tokens redeemed for ${purpose.replace("_", " ")}`);
-            await load();
-        } catch (err) {
-            toast.error(formatApiError(err.response?.data?.detail));
-        } finally {
-            setRedeeming(false);
-        }
-    };
+  // Payouts need the payout-account route to exist AND an active account on it.
+  // Both come from the server; nothing here assumes either.
+  const hasActiveAccount = Boolean(payoutAccount?.is_active);
+  const canWithdraw = payoutSupported === true && hasActiveAccount;
 
-    if (loading || !data)
-        return <div className="py-20 text-center text-muted-foreground" data-testid="wallet-loading">Loading wallet…</div>;
+  const submit = async (event) => {
+    event.preventDefault();
+    const value = Number(amount);
+    if (!Number.isInteger(value) || value <= 0) {
+      return toast.error("Enter a whole rupee amount greater than zero.");
+    }
+    try {
+      await requestWithdrawal(value);
+      // Never announce success. The backend decides, and it starts as pending.
+      toast.success("Withdrawal requested. It is pending admin review.");
+      setAmount("");
+    } catch {
+      toast.error(
+        useWalletStore.getState().requestError || "Could not request withdrawal",
+      );
+    }
+  };
 
-    const { wallet, ledger, referral_code, reward_per_referral, referrals, stats } = data;
-
-    return (
-        <div className="mx-auto max-w-5xl px-4 py-6" data-testid="wallet-page">
-            {/* Hero */}
-            <div className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/15 via-primary/5 to-background p-6 md:p-10">
-                <div className="flex flex-wrap items-end justify-between gap-6">
-                    <div>
-                        <div className="text-xs font-bold uppercase tracking-widest text-primary">
-                            Skiller Tokens
-                        </div>
-                        <div className="mt-1 flex items-end gap-2">
-                            <Coins size={36} className="text-primary" />
-                            <span className="font-display text-5xl font-extrabold leading-none" data-testid="wallet-balance">
-                                {wallet.balance.toLocaleString("en-IN")}
-                            </span>
-                            <span className="pb-1 text-sm text-muted-foreground">≈ ₹{wallet.balance.toLocaleString("en-IN")}</span>
-                        </div>
-                        <div className="mt-2 text-xs text-muted-foreground">
-                            Earned {wallet.lifetime_earned.toLocaleString("en-IN")} · Spent {wallet.lifetime_spent.toLocaleString("en-IN")}
-                        </div>
-                    </div>
-                    <Link
-                        to="/billing"
-                        className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-                        data-testid="wallet-go-billing"
-                    >
-                        <Crown size={14} className="mr-1.5 inline" /> Subscribe with tokens
-                    </Link>
-                </div>
-            </div>
-
-            {/* Referrals */}
-            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
-                <div className="rounded-2xl border border-border bg-card p-5 md:col-span-2">
-                    <div className="flex items-center gap-2 text-sm font-bold">
-                        <Users size={16} className="text-primary" /> Refer friends · earn {reward_per_referral} tokens each
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                        Tokens drop into your wallet when your friend completes their first paid subscription.
-                    </p>
-                    <div className="mt-3 flex items-center gap-2 rounded-full border border-border bg-secondary/50 px-3 py-2">
-                        <code className="flex-1 truncate text-xs" data-testid="referral-code">
-                            {window.location.origin}/register?ref={referral_code}
-                        </code>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            className="rounded-full"
-                            onClick={copyLink}
-                            data-testid="copy-referral-btn"
-                        >
-                            <Copy size={12} className="mr-1" /> Copy
-                        </Button>
-                    </div>
-                    <div className="mt-3 flex gap-3 text-xs">
-                        <Stat label="Total" value={stats.total} />
-                        <Stat label="Rewarded" value={stats.rewarded} accent />
-                        <Stat label="Pending" value={stats.pending} />
-                    </div>
-                    {referrals.length > 0 && (
-                        <ul className="mt-4 space-y-2" data-testid="referral-list">
-                            {referrals.slice(0, 5).map((r) => (
-                                <li key={r.id} className="flex items-center gap-3 rounded-xl bg-secondary/30 px-3 py-2 text-sm">
-                                    <img
-                                        src={r.referred?.avatar_url || `https://api.dicebear.com/9.x/initials/svg?seed=${r.referred?.name || "u"}`}
-                                        alt=""
-                                        className="h-8 w-8 rounded-full border border-border object-cover"
-                                    />
-                                    <div className="flex-1 truncate">
-                                        <div className="truncate text-sm font-semibold">@{r.referred?.username || "unknown"}</div>
-                                        <div className="text-xs text-muted-foreground">{r.referred?.name}</div>
-                                    </div>
-                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest ${
-                                        r.status === "rewarded"
-                                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                                            : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                                    }`}>
-                                        {r.status}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-
-                {/* Redeem */}
-                <div className="rounded-2xl border border-border bg-card p-5">
-                    <div className="text-sm font-bold">Redeem tokens</div>
-                    <p className="mt-1 text-xs text-muted-foreground">1 token = ₹1</p>
-                    <div className="mt-3 grid grid-cols-3 gap-1.5">
-                        {PURPOSES.map(({ id, label, icon: Icon }) => (
-                            <button
-                                key={id}
-                                onClick={() => setPurpose(id)}
-                                className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-[10px] font-semibold transition-colors ${
-                                    purpose === id
-                                        ? "border-primary bg-primary/10 text-primary"
-                                        : "border-border hover:bg-accent"
-                                }`}
-                                data-testid={`redeem-purpose-${id}`}
-                            >
-                                <Icon size={14} />
-                                {label}
-                            </button>
-                        ))}
-                    </div>
-                    <p className="mt-2 text-[10px] text-muted-foreground">
-                        {PURPOSES.find((p) => p.id === purpose)?.hint}
-                    </p>
-                    <div className="mt-3 flex items-center gap-2">
-                        <input
-                            type="number"
-                            min={1}
-                            value={amount}
-                            onChange={(e) => setAmount(e.target.value)}
-                            className="h-10 flex-1 rounded-full border border-input bg-background px-4 text-sm outline-none"
-                            data-testid="redeem-amount"
-                        />
-                        <Button
-                            onClick={redeem}
-                            disabled={redeeming || wallet.balance < Number(amount) || purpose === "course"}
-                            className="rounded-full"
-                            data-testid="redeem-btn"
-                        >
-                            Redeem
-                        </Button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Ledger */}
-            <div className="mt-6 rounded-2xl border border-border bg-card">
-                <div className="border-b border-border px-5 py-3 text-sm font-bold">Recent activity</div>
-                {ledger.length === 0 ? (
-                    <div className="px-5 py-12 text-center text-sm text-muted-foreground" data-testid="ledger-empty">
-                        No activity yet — your token earnings will show here.
-                    </div>
-                ) : (
-                    <ul className="divide-y divide-border" data-testid="ledger-list">
-                        {ledger.map((l) => (
-                            <li key={l.id} className="flex items-center gap-3 px-5 py-3 text-sm">
-                                <span className={`grid h-9 w-9 place-items-center rounded-full ${
-                                    l.type === "credit"
-                                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                                        : "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                                }`}>
-                                    {l.type === "credit" ? <ArrowDownRight size={16} /> : <ArrowUpRight size={16} />}
-                                </span>
-                                <div className="flex-1">
-                                    <div className="text-sm font-semibold capitalize">{l.reason.replace("_", " ")}</div>
-                                    <div className="text-xs text-muted-foreground">
-                                        {new Date(l.created_at).toLocaleString("en-IN")}
-                                    </div>
-                                </div>
-                                <div className={`font-bold ${l.type === "credit" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
-                                    {l.type === "credit" ? "+" : "−"}{l.amount}
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-6" data-testid="wallet-page">
+      {/* Balance */}
+      {walletLoading && !wallet ? (
+        <div className="rounded-3xl border border-border p-6 md:p-8">
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="mt-3 h-12 w-56" />
+          <Skeleton className="mt-3 h-4 w-72" />
         </div>
-    );
+      ) : walletError ? (
+        <div
+          className="rounded-3xl border border-destructive/30 bg-destructive/5 p-6 md:p-8"
+          data-testid="wallet-error"
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
+            <AlertCircle size={16} /> Could not load your wallet
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{walletError}</p>
+          <Button
+            variant="outline"
+            className="mt-4 rounded-full"
+            onClick={() => fetchWallet().catch(() => {})}
+            data-testid="wallet-retry"
+          >
+            Try again
+          </Button>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/15 via-primary/5 to-background p-6 md:p-8">
+          <div className="text-xs font-bold uppercase tracking-widest text-primary">
+            Available balance
+          </div>
+          <div className="mt-1 flex items-end gap-3">
+            <WalletIcon size={30} className="mb-1 text-primary" />
+            <span
+              className="font-display text-4xl font-extrabold leading-none md:text-5xl"
+              data-testid="wallet-balance"
+            >
+              {money(balance)}
+            </span>
+          </div>
+
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Figure
+              label="Reserved"
+              value={money(pending)}
+              hint="Held for withdrawals awaiting review"
+              testId="wallet-pending"
+            />
+            <Figure
+              label="Lifetime earned"
+              value={money(wallet?.lifetime_earned)}
+              testId="wallet-earned"
+            />
+            <Figure
+              label="Lifetime withdrawn"
+              value={money(wallet?.lifetime_withdrawn)}
+              testId="wallet-withdrawn"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Withdraw */}
+      <section className="mt-6 rounded-2xl border border-border bg-card p-5">
+        <div className="flex items-center gap-2 font-display text-lg font-bold">
+          <ArrowUpRight size={17} className="text-primary" /> Withdraw
+        </div>
+
+        {payoutSupported === false ? (
+          <div
+            className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-secondary/30 p-4 text-sm text-muted-foreground"
+            data-testid="payout-unavailable"
+          >
+            <span className="flex items-start gap-2">
+              <Info size={15} className="mt-0.5 shrink-0" />
+              <span>
+                Withdrawals aren't available yet. Saving payout details is not
+                live on this account, so there is nowhere to send the money.
+              </span>
+            </span>
+            {/* Reachable on purpose while the route is undeployed, so the form
+                can be reviewed. Saving surfaces the backend's own error. */}
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={() => setPayoutOpen(true)}
+              data-testid="payout-add-btn"
+            >
+              {payoutAccount ? "Change details" : "Add details"}
+            </Button>
+          </div>
+        ) : payoutSupported === true && !hasActiveAccount ? (
+          <div
+            className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-secondary/30 p-4 text-sm text-muted-foreground"
+            data-testid="payout-missing"
+          >
+            <span className="flex items-start gap-2">
+              <Info size={15} className="mt-0.5 shrink-0" />
+              Add your payout details before requesting a withdrawal.
+            </span>
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={() => setPayoutOpen(true)}
+              data-testid="payout-add-btn"
+            >
+              Add details
+            </Button>
+          </div>
+        ) : null}
+
+        {payoutAccount && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-full bg-secondary px-2.5 py-1 font-medium">
+              {titleise(payoutAccount.payout_type)}
+            </span>
+            <span className="rounded-full bg-secondary px-2.5 py-1 font-mono">
+              {maskPayout(payoutAccount)}
+            </span>
+            {/* Saved is not verified. Say exactly which one this is. */}
+            <span
+              className={`rounded-full px-2.5 py-1 font-semibold ${
+                payoutAccount.is_verified
+                  ? "bg-emerald-500/10 text-emerald-600"
+                  : "bg-amber-500/10 text-amber-600"
+              }`}
+              data-testid="payout-verified"
+            >
+              {payoutAccount.is_verified ? "Verified" : "Not verified"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPayoutOpen(true)}
+              className="rounded-full border border-border px-2.5 py-1 font-medium transition-colors hover:bg-accent"
+              data-testid="payout-edit-btn"
+            >
+              Change
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3">
+          <div className="min-w-[180px] flex-1 space-y-1.5">
+            <Label htmlFor="withdraw-amount">Amount</Label>
+            <Input
+              id="withdraw-amount"
+              type="number"
+              min={1}
+              step={1}
+              value={amount}
+              disabled={!canWithdraw || requesting}
+              onChange={(event) => setAmount(event.target.value)}
+              placeholder="0"
+              className="rounded-xl"
+              data-testid="withdraw-amount"
+            />
+          </div>
+          <Button
+            type="submit"
+            disabled={!canWithdraw || requesting}
+            className="rounded-full"
+            data-testid="withdraw-submit"
+          >
+            {requesting && <Loader2 size={14} className="mr-1.5 animate-spin" />}
+            {requesting ? "Requesting..." : "Request withdrawal"}
+          </Button>
+        </form>
+
+        <p className="mt-3 text-xs text-muted-foreground">
+          Requests are reviewed and paid out manually. Money is reserved as soon
+          as you request it and stays pending until an admin completes it.
+        </p>
+      </section>
+
+      {/* Withdrawal history */}
+      <Panel
+        title="Withdrawals"
+        icon={Clock}
+        loading={withdrawalsLoading && withdrawals.length === 0}
+        error={withdrawalsError}
+        onRetry={() => fetchWithdrawals().catch(() => {})}
+        empty={withdrawals.length === 0}
+        emptyText="No withdrawal requests yet."
+        testId="withdrawals"
+      >
+        <ul className="divide-y divide-border" data-testid="withdrawals-list">
+          {withdrawals.map((item) => (
+            <li
+              key={item.id}
+              className="flex flex-wrap items-center gap-3 px-5 py-3.5"
+              data-testid={`withdrawal-${item.id}`}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-base font-bold">
+                  {money(item.amount)}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Requested {when(item.requested_at)}
+                </div>
+                {item.remarks && (
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    {item.remarks}
+                  </div>
+                )}
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${
+                  WITHDRAWAL_TONE[item.status] ||
+                  "bg-secondary text-muted-foreground"
+                }`}
+                data-testid={`withdrawal-status-${item.id}`}
+              >
+                {item.status}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      {/* Ledger */}
+      <Panel
+        title="Transactions"
+        icon={Receipt}
+        loading={ledgerLoading && ledger.length === 0}
+        error={ledgerError}
+        onRetry={() => fetchLedger().catch(() => {})}
+        empty={ledger.length === 0}
+        emptyText="No transactions yet. Course earnings will appear here."
+        testId="ledger"
+      >
+        <ul className="divide-y divide-border" data-testid="ledger-list">
+          {ledger.map((entry, index) => (
+            <li
+              key={entry.reference_id || `${entry.created_at}-${index}`}
+              className="flex items-center gap-3 px-5 py-3.5"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold">
+                  {LEDGER_LABELS[entry.transaction_type] ||
+                    titleise(entry.transaction_type)}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {entry.description || when(entry.created_at)}
+                </div>
+              </div>
+              {/* Unsigned on purpose: the API sends no direction, and guessing
+                  one would misreport money. */}
+              <div className="font-display text-base font-bold">
+                {money(entry.amount)}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      <PayoutAccountDialog
+        open={payoutOpen}
+        onOpenChange={setPayoutOpen}
+        account={payoutAccount}
+        saving={savingPayout}
+        onSubmit={async (form) => {
+          try {
+            await savePayoutAccount(form);
+            // Saved is not verified; the backend decides verification.
+            toast.success("Payout details saved. Verification is separate.");
+            setPayoutOpen(false);
+          } catch {
+            toast.error(
+              useWalletStore.getState().payoutError ||
+                "Could not save payout details",
+            );
+          }
+        }}
+      />
+    </div>
+  );
 }
 
-function Stat({ label, value, accent }) {
-    return (
-        <div className={`flex-1 rounded-xl px-3 py-2 text-center ${accent ? "bg-primary/10 text-primary" : "bg-secondary/40"}`}>
-            <div className="text-lg font-bold leading-none">{value}</div>
-            <div className="mt-1 text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
+function Figure({ label, value, hint, testId }) {
+  return (
+    <div className="rounded-2xl border border-border bg-background/70 p-4">
+      <div className="text-xs uppercase tracking-widest text-muted-foreground">
+        {label}
+      </div>
+      <div className="mt-1 font-display text-xl font-bold" data-testid={testId}>
+        {value}
+      </div>
+      {hint && <div className="mt-0.5 text-[11px] text-muted-foreground">{hint}</div>}
+    </div>
+  );
+}
+
+function Panel({
+  title,
+  icon: Icon,
+  loading,
+  error,
+  onRetry,
+  empty,
+  emptyText,
+  testId,
+  children,
+}) {
+  return (
+    <section
+      className="mt-6 overflow-hidden rounded-2xl border border-border bg-card"
+      data-testid={`${testId}-panel`}
+    >
+      <div className="flex items-center gap-2 border-b border-border px-5 py-3 font-display text-base font-bold">
+        {Icon && <Icon size={16} className="text-muted-foreground" />}
+        {title}
+      </div>
+      {loading ? (
+        <div className="space-y-3 p-5">
+          <Skeleton className="h-5 w-1/3" />
+          <Skeleton className="h-5 w-1/2" />
         </div>
-    );
+      ) : error ? (
+        <div
+          className="px-5 py-8 text-center text-sm text-destructive"
+          data-testid={`${testId}-error`}
+        >
+          <p>{error}</p>
+          <Button variant="outline" className="mt-3 rounded-full" onClick={onRetry}>
+            Try again
+          </Button>
+        </div>
+      ) : empty ? (
+        <div
+          className="px-5 py-10 text-center text-sm text-muted-foreground"
+          data-testid={`${testId}-empty`}
+        >
+          {emptyText}
+        </div>
+      ) : (
+        children
+      )}
+    </section>
+  );
 }
