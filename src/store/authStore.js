@@ -175,37 +175,35 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 
-  requestPasswordReset: async (email) => {
-    set({ loading: true, error: null });
+  // Password reset is a three-step, code-based flow on the backend:
+  //   forgot-password {email}            emails a code (same reply either way,
+  //                                      so it never reveals who has an account)
+  //   verify-reset-otp {email, otp}      returns a 10-minute reset_token
+  //   reset-password {reset_token, new_password}
+  // None of these touch the global loading flag: AppRoutes swaps the whole
+  // tree for a spinner while it's set, which would reset the page mid-flow.
+  requestPasswordReset: (email) =>
+    api.post("/auth/forgot-password", { email: email.trim() }),
 
-    try {
-      return await api.post("/auth/forgot-password", { email });
-    } catch (error) {
-      const message =
-        formatApiError(error.response?.data?.detail) ||
-        "Failed to send reset link";
-      set({ error: message });
-      throw error;
-    } finally {
-      set({ loading: false });
+  resendResetOtp: (email) =>
+    api.post("/auth/resend-reset-otp", { email: email.trim() }),
+
+  verifyResetOtp: async (email, otp) => {
+    const { data } = await api.post("/auth/verify-reset-otp", {
+      email: email.trim(),
+      otp: otp.trim(),
+    });
+    if (!data?.reset_token) {
+      throw new Error("The server didn't confirm the code. Please try again.");
     }
+    return data.reset_token;
   },
 
-  resetPassword: async ({ token, password }) => {
-    set({ loading: true, error: null });
-
-    try {
-      return await api.post("/auth/reset-password", { token, password });
-    } catch (error) {
-      const message =
-        formatApiError(error.response?.data?.detail) ||
-        "Failed to reset password";
-      set({ error: message });
-      throw error;
-    } finally {
-      set({ loading: false });
-    }
-  },
+  resetPassword: ({ resetToken, newPassword }) =>
+    api.post("/auth/reset-password", {
+      reset_token: resetToken,
+      new_password: newPassword,
+    }),
 
   verifyEmail: async (token) => {
     set({ loading: true, error: null });

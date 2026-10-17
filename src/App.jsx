@@ -29,7 +29,6 @@ import Dashboard from "./pages/Dashboard";
 import CourseStudio from "./pages/CourseStudio";
 // import Leaderboard from "./pages/Leaderboard";
 import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
 // import Search from "./pages/Search";
 // FUTURE_FEATURE: StudentHome is a social discovery surface and is preserved for later reactivation.
 // import StudentHome from "./pages/StudentHome";
@@ -119,7 +118,11 @@ function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password/:token" element={<ResetPassword />} />
+      {/* Reset is now code-based. Old emailed links land on the new flow. */}
+      <Route
+        path="/reset-password/:token"
+        element={<Navigate to="/forgot-password" replace />}
+      />
       <Route path="/verify-email/:token" element={<VerifyEmail />} />
 
       {/* Admin has its own header and no student/creator sidebar. */}

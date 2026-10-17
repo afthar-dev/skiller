@@ -59,7 +59,17 @@ export default function Register() {
       }
       finish(result.user);
     } catch (err) {
-      toast.error(errorText(err, "Sign up failed"));
+      const message = errorText(err, "Sign up failed");
+      // Also what a retry gets when the first attempt created the account
+      // but the code email failed. Signing in sends a fresh code either way.
+      if (/already registered/i.test(message)) {
+        toast.error("That email already has an account.", {
+          description: "Sign in instead. We'll email you a code.",
+          action: { label: "Sign in", onClick: () => navigate("/login") },
+        });
+      } else {
+        toast.error(message);
+      }
     } finally {
       setLoading(false);
     }
