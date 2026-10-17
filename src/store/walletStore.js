@@ -1,14 +1,21 @@
 import { create } from "zustand";
 import { api, formatApiError } from "../lib/api";
 
-// Financial wallet scope, verified against the deployed backend 05 Sep 2026:
+// Financial wallet scope, matched to the backend's routers (Oct 2026):
 //
-//   GET  /wallets/me         200  balance, pending_balance, lifetime_earned,
-//                                 lifetime_withdrawn, owner_type
-//   GET  /wallets/ledger     200  array of ledger entries
-//   GET  /withdrawals/me     200  array of withdrawals
-//   POST /withdrawals/       400  {"detail":"Insufficient balance"} on an empty wallet
-//   GET  /payout-account/me  404  {"detail":"Not Found"} - router is NOT deployed
+//   GET  /wallets/me         balance, pending_balance, lifetime_earned,
+//                            lifetime_withdrawn, owner_type
+//   GET  /wallets/ledger     array of ledger entries
+//   GET  /withdrawals/me     array of withdrawals
+//   POST /withdrawals/       {idempotency_key} only. The backend always
+//                            withdraws the full available balance; any amount
+//                            sent is ignored, so none is sent.
+//   GET  /payout-account/me  404 "Payout account not found" when none is saved,
+//                            403 for non-creators
+//   PUT  /payout-account/me  every save resets is_verified to false
+//
+// A withdrawal needs an active AND verified payout account. The backend
+// rejects unverified accounts with a 400, so the UI gates on both.
 //
 // The legacy /wallet/me and /wallet/redeem routes are deliberately not used.
 // The handoff marks them legacy, and /wallet/me returns 500 on the deployed
@@ -54,8 +61,11 @@ export const LEDGER_LABELS = {
 
 export const WITHDRAWAL_TONE = {
   pending: "bg-amber-500/10 text-amber-600",
+  processing: "bg-amber-500/10 text-amber-600",
   successful: "bg-emerald-500/10 text-emerald-600",
+  completed: "bg-emerald-500/10 text-emerald-600",
   failed: "bg-secondary text-muted-foreground",
+  rejected: "bg-secondary text-muted-foreground",
 };
 
 export const useWalletStore = create((set, get) => ({
@@ -64,9 +74,8 @@ export const useWalletStore = create((set, get) => ({
   withdrawals: [],
   payoutAccount: null,
 
-  // Whether the payout-account API exists at all on this backend. The router is
-  // currently unregistered, so the withdrawal form stays disabled and turns
-  // itself on the moment the route starts answering.
+  // Whether the payout-account API exists at all on this backend. Kept as a
+  // probe so an environment without the router degrades instead of erroring.
   payoutSupported: null,
 
   walletLoading: false,
@@ -130,7 +139,11 @@ export const useWalletStore = create((set, get) => ({
     set({ withdrawalsLoading: true, withdrawalsError: null });
     try {
       const { data } = await api.get("/withdrawals/me");
-      const withdrawals = Array.isArray(data) ? data : [];
+      const withdrawals = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.withdrawals)
+          ? data.withdrawals
+          : [];
       set({ withdrawals });
       return withdrawals;
     } catch (err) {
@@ -154,11 +167,11 @@ export const useWalletStore = create((set, get) => ({
    * backend ships the route, with no change here.
    */
   fetchPayoutAccount: async () => {
-    set({ payoutLoading: true });
+    set({ payoutLoading: true, payoutError: null });
     try {
       const { data } = await api.get("/payout-account/me");
-      set({ payoutAccount: data, payoutSupported: true });
-      return data;
+      set({ payoutAccount: data || null, payoutSupported: true });
+      return data || null;
     } catch (err) {
       const status = err.response?.status;
       const detail = err.response?.data?.detail;
@@ -172,11 +185,22 @@ export const useWalletStore = create((set, get) => ({
 
       // 403 means the route exists but this account may not use it.
       if (status === 403) {
-        set({ payoutAccount: null, payoutSupported: true });
+        set({
+          payoutAccount: null,
+          payoutSupported: true,
+          payoutError:
+            formatApiError(detail) ||
+            "Your account cannot access payout settings.",
+        });
         return null;
       }
 
-      set({ payoutAccount: null, payoutSupported: false });
+      set({
+        payoutAccount: null,
+        payoutSupported: false,
+        payoutError:
+          formatApiError(detail) || "Could not load payout details.",
+      });
       return null;
     } finally {
       set({ payoutLoading: false });
@@ -186,13 +210,9 @@ export const useWalletStore = create((set, get) => ({
   /**
    * Create or update the creator payout account.
    *
-   * UNVERIFIED. The payout-account router is not deployed (both GET and PUT
-   * answer a generic 404), so this follows the handoff's documented contract
-   * and has never been exercised. The handoff has already proved wrong about
-   * this exact router, so treat the shapes here as provisional.
-   *
-   * Per the handoff: bank_account needs holder/account/IFSC, upi needs upi_id,
-   * and switching type clears the other type's fields.
+   * bank_account needs holder/account/IFSC, upi needs upi_id, and switching
+   * type clears the other type's fields. The backend validates the IFSC and
+   * UPI formats and resets verification on every save.
    */
   savePayoutAccount: async (form) => {
     set({ savingPayout: true, payoutError: null });
@@ -216,7 +236,7 @@ export const useWalletStore = create((set, get) => ({
 
     try {
       const { data } = await api.put("/payout-account/me", payload);
-      set({ payoutAccount: data, payoutSupported: true });
+      set({ payoutAccount: data, payoutSupported: true, payoutError: null });
       return data;
     } catch (err) {
       const status = err.response?.status;
@@ -254,14 +274,16 @@ export const useWalletStore = create((set, get) => ({
     ]),
 
   /**
-   * Request a withdrawal.
+   * Request a withdrawal of the full available balance.
    *
-   * The deployed WithdrawalRequest schema is {amount} only and ignores an
-   * idempotency key, but one is sent and persisted anyway: the same key is
-   * reused while a request keeps failing, so a retry of the same logical
-   * withdrawal stays a single withdrawal once the backend honours it.
+   * The backend picks the amount, so the client never sends one. The
+   * idempotency key is persisted and reused while a request keeps failing,
+   * so a retry or double click stays a single withdrawal on the server.
    */
-  requestWithdrawal: async (amount) => {
+  requestWithdrawal: async () => {
+    if (get().requesting) {
+      throw new Error("A withdrawal request is already being submitted.");
+    }
     set({ requesting: true, requestError: null });
 
     const idempotencyKey = readStoredKey() || newKey();
@@ -269,7 +291,6 @@ export const useWalletStore = create((set, get) => ({
 
     try {
       const { data } = await api.post("/withdrawals/", {
-        amount: Number(amount),
         idempotency_key: idempotencyKey,
       });
 
@@ -296,4 +317,19 @@ export const useWalletStore = create((set, get) => ({
       set({ requesting: false });
     }
   },
+
+  // Called by the auth store whenever the signed-in user changes.
+  reset: () =>
+    set({
+      wallet: null,
+      ledger: [],
+      withdrawals: [],
+      payoutAccount: null,
+      payoutSupported: null,
+      walletError: null,
+      ledgerError: null,
+      withdrawalsError: null,
+      payoutError: null,
+      requestError: null,
+    }),
 }));

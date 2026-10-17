@@ -14,25 +14,23 @@ import {
   Edit,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { safeHttpUrl } from "../lib/utils";
 import { useCourseStore } from "../store/courseStore";
 import { useAuthStore } from "../store/authStore";
 
+// Build the embed URL only from an extracted 11-char video id. The raw string
+// is never trusted as the iframe src: a creator-supplied value containing
+// "youtube.com/embed/" could otherwise point the frame at any site.
 function getYouTubeEmbedUrl(url) {
   if (!url || typeof url !== "string") return null;
 
-  if (url.includes("youtube.com/embed/")) {
-    return url;
-  }
-
-  const watchMatch = url.match(
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+  const match = url.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
   );
 
-  if (watchMatch?.[1]) {
-    return `https://www.youtube.com/embed/${watchMatch[1]}?autoplay=1&rel=0`;
-  }
-
-  return null;
+  return match?.[1]
+    ? `https://www.youtube.com/embed/${match[1]}?autoplay=1&rel=0`
+    : null;
 }
 
 function getErrorMessage(error) {
@@ -121,6 +119,15 @@ export default function CourseDetail() {
   const embedUrl = useMemo(
     () => getYouTubeEmbedUrl(currentLesson?.youtube_url),
     [currentLesson?.youtube_url],
+  );
+  // Drop any resource link that isn't a plain http/https URL before it reaches
+  // an href, so a creator can't slip a "javascript:" link into a lesson.
+  const safeNotesLinks = useMemo(
+    () =>
+      (currentLesson?.notes_links || [])
+        .map((link) => ({ href: safeHttpUrl(link) }))
+        .filter((item) => item.href),
+    [currentLesson?.notes_links],
   );
 
   const handleEnrollOrPurchase = async () => {
@@ -321,28 +328,27 @@ export default function CourseDetail() {
                 </p>
               )}
 
-              {currentLesson.notes_links &&
-                currentLesson.notes_links.length > 0 && (
-                  <div className="mt-4 border-t border-border pt-4">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                      <FileText size={14} /> Downloadable Notes & Resources
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {currentLesson.notes_links.map((link, idx) => (
-                        <a
-                          key={idx}
-                          href={link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-secondary/50 px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary hover:bg-primary/10 hover:text-primary"
-                        >
-                          <span>Resource #{idx + 1}</span>
-                          <ExternalLink size={12} />
-                        </a>
-                      ))}
-                    </div>
+              {safeNotesLinks.length > 0 && (
+                <div className="mt-4 border-t border-border pt-4">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <FileText size={14} /> Downloadable Notes & Resources
                   </div>
-                )}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {safeNotesLinks.map(({ href }, idx) => (
+                      <a
+                        key={idx}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-secondary/50 px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary hover:bg-primary/10 hover:text-primary"
+                      >
+                        <span>Resource #{idx + 1}</span>
+                        <ExternalLink size={12} />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

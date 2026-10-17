@@ -6,12 +6,18 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { toast } from "sonner";
-import { formatApiError } from "../lib/api";
 import ThemeToggle from "../components/ThemeToggle";
+import OtpStep, { errorText } from "../components/OtpStep";
 import { GraduationCap, Briefcase, Gift } from "lucide-react";
 
 export default function Register() {
   const register = useAuthStore((state) => state.register);
+  const verifyRegistrationOtp = useAuthStore(
+    (state) => state.verifyRegistrationOtp,
+  );
+  const resendRegistrationOtp = useAuthStore(
+    (state) => state.resendRegistrationOtp,
+  );
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const refFromUrl = (params.get("ref") || "").trim().toUpperCase();
@@ -24,6 +30,15 @@ export default function Register() {
     referral_code: refFromUrl,
   });
   const [loading, setLoading] = useState(false);
+  // Set once the account exists and the backend has emailed a code.
+  const [otp, setOtp] = useState(null);
+
+  const finish = (user) => {
+    toast.success("Welcome to Skiller!");
+    navigate(user?.role === "creator" ? "/dashboard" : "/home", {
+      replace: true,
+    });
+  };
 
   useEffect(() => {
     if (refFromUrl) {
@@ -37,13 +52,24 @@ export default function Register() {
     e.preventDefault();
     setLoading(true);
     try {
-      const user = await register(form);
-      toast.success("Welcome to Skiller!");
-      navigate(user?.role === "creator" ? "/dashboard" : "/home");
+      const result = await register(form);
+      if (result.otp) {
+        setOtp(result.otp);
+        return;
+      }
+      finish(result.user);
     } catch (err) {
-      toast.error(
-        formatApiError(err.response?.data?.detail) || "Sign up failed",
-      );
+      const message = errorText(err, "Sign up failed");
+      // Also what a retry gets when the first attempt created the account
+      // but the code email failed. Signing in sends a fresh code either way.
+      if (/already registered/i.test(message)) {
+        toast.error("That email already has an account.", {
+          description: "Sign in instead. We'll email you a code.",
+          action: { label: "Sign in", onClick: () => navigate("/login") },
+        });
+      } else {
+        toast.error(message);
+      }
     } finally {
       setLoading(false);
     }
@@ -62,125 +88,143 @@ export default function Register() {
           <div className="mb-8">
             <Logo />
           </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">
-            Create your account
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Already here?{" "}
-            <Link
-              to="/login"
-              className="font-semibold text-primary hover:underline"
-              data-testid="to-login-link"
-            >
-              Sign in
-            </Link>
-          </p>
-
-          {/* Role selector */}
-          <div
-            className="mt-6 grid grid-cols-2 gap-3"
-            data-testid="role-selector"
-          >
-            <RoleCard
-              label="Student"
-              description="Learn skills, watch reels, take courses."
-              icon={GraduationCap}
-              active={form.role === "student"}
-              onClick={() => set("role", "student")}
-              tid="role-student"
+          {otp ? (
+            // The account already exists at this point. Going back to the
+            // form would hit "Email already registered", so the way out is
+            // to sign in, which sends a fresh login code.
+            <OtpStep
+              email={otp.email}
+              title="Verify your email"
+              onVerify={async (code) =>
+                finish(await verifyRegistrationOtp(otp.userId, code))
+              }
+              onResend={() => resendRegistrationOtp(otp.email)}
+              onBack={() => navigate("/login")}
+              backLabel="Sign in instead"
             />
-            <RoleCard
-              label="Creator / Institution"
-              description="Teach, post gigs, run ads, run a CRM."
-              icon={Briefcase}
-              active={form.role === "creator"}
-              onClick={() => set("role", "creator")}
-              tid="role-creator"
-            />
-          </div>
-
-          <form onSubmit={submit} className="mt-6 space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="name">
-                {form.role === "creator" ? "Brand or full name" : "Full name"}
-              </Label>
-              <Input
-                id="name"
-                required
-                value={form.name}
-                onChange={(e) => set("name", e.target.value)}
-                placeholder="Priya Kapoor"
-                data-testid="register-name-input"
-                className="rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="username">Username</Label>
-              <Input
-                id="username"
-                required
-                value={form.username}
-                onChange={(e) =>
-                  set(
-                    "username",
-                    e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""),
-                  )
-                }
-                placeholder="priya"
-                data-testid="register-username-input"
-                className="rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                required
-                value={form.email}
-                onChange={(e) => set("email", e.target.value)}
-                placeholder="you@skiller.app"
-                data-testid="register-email-input"
-                className="rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                minLength={6}
-                value={form.password}
-                onChange={(e) => set("password", e.target.value)}
-                placeholder="At least 6 characters"
-                data-testid="register-password-input"
-                className="rounded-xl"
-              />
-            </div>
-            <Button
-              type="submit"
-              disabled={loading}
-              className="h-11 w-full rounded-full"
-              data-testid="register-submit-btn"
-            >
-              {loading
-                ? "Creating account…"
-                : `Create ${form.role === "creator" ? "creator" : "student"} account`}
-            </Button>
-            {form.referral_code && (
-              <div
-                className="flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-primary"
-                data-testid="referral-banner"
+          ) : (
+            <>
+            <h1 className="font-display text-3xl font-bold tracking-tight">
+              Create your account
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Already here?{" "}
+              <Link
+                to="/login"
+                className="font-semibold text-primary hover:underline"
+                data-testid="to-login-link"
               >
-                <Gift size={14} />
-                Joining via referral code <strong>
-                  {form.referral_code}
-                </strong>{" "}
-                — your friend earns 500 tokens when you go premium.
+                Sign in
+              </Link>
+            </p>
+
+            {/* Role selector */}
+            <div
+              className="mt-6 grid grid-cols-2 gap-3"
+              data-testid="role-selector"
+            >
+              <RoleCard
+                label="Student"
+                description="Learn skills, watch reels, take courses."
+                icon={GraduationCap}
+                active={form.role === "student"}
+                onClick={() => set("role", "student")}
+                tid="role-student"
+              />
+              <RoleCard
+                label="Creator / Institution"
+                description="Teach, post gigs, run ads, run a CRM."
+                icon={Briefcase}
+                active={form.role === "creator"}
+                onClick={() => set("role", "creator")}
+                tid="role-creator"
+              />
+            </div>
+
+            <form onSubmit={submit} className="mt-6 space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="name">
+                  {form.role === "creator" ? "Brand or full name" : "Full name"}
+                </Label>
+                <Input
+                  id="name"
+                  required
+                  value={form.name}
+                  onChange={(e) => set("name", e.target.value)}
+                  placeholder="Priya Kapoor"
+                  data-testid="register-name-input"
+                  className="rounded-xl"
+                />
               </div>
-            )}
-          </form>
+              <div className="space-y-1.5">
+                <Label htmlFor="username">Username</Label>
+                <Input
+                  id="username"
+                  required
+                  value={form.username}
+                  onChange={(e) =>
+                    set(
+                      "username",
+                      e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""),
+                    )
+                  }
+                  placeholder="priya"
+                  data-testid="register-username-input"
+                  className="rounded-xl"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  required
+                  value={form.email}
+                  onChange={(e) => set("email", e.target.value)}
+                  placeholder="you@skiller.app"
+                  data-testid="register-email-input"
+                  className="rounded-xl"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={form.password}
+                  onChange={(e) => set("password", e.target.value)}
+                  placeholder="At least 6 characters"
+                  data-testid="register-password-input"
+                  className="rounded-xl"
+                />
+              </div>
+              <Button
+                type="submit"
+                disabled={loading}
+                className="h-11 w-full rounded-full"
+                data-testid="register-submit-btn"
+              >
+                {loading
+                  ? "Creating account…"
+                  : `Create ${form.role === "creator" ? "creator" : "student"} account`}
+              </Button>
+              {form.referral_code && (
+                <div
+                  className="flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-primary"
+                  data-testid="referral-banner"
+                >
+                  <Gift size={14} />
+                  Joining via referral code <strong>
+                    {form.referral_code}
+                  </strong>{" "}
+                  — your friend earns 500 tokens when you go premium.
+                </div>
+              )}
+            </form>
+            </>
+          )}
         </div>
       </div>
 
