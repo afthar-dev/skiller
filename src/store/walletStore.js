@@ -317,4 +317,19 @@ export const useWalletStore = create((set, get) => ({
       set({ requesting: false });
     }
   },
+
+  // Called by the auth store whenever the signed-in user changes.
+  reset: () =>
+    set({
+      wallet: null,
+      ledger: [],
+      withdrawals: [],
+      payoutAccount: null,
+      payoutSupported: null,
+      walletError: null,
+      ledgerError: null,
+      withdrawalsError: null,
+      payoutError: null,
+      requestError: null,
+    }),
 }));

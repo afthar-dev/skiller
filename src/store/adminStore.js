@@ -134,4 +134,13 @@ export const useAdminStore = create((set, get) => ({
       set({ actionId: null });
     }
   },
+
+  // Called by the auth store whenever the signed-in user changes.
+  reset: () =>
+    set({
+      stats: null,
+      withdrawals: [],
+      statsError: null,
+      withdrawalsError: null,
+    }),
 }));
