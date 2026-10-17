@@ -15,9 +15,8 @@ import {
   WITHDRAWAL_TONE,
 } from "../store/walletStore";
 import PayoutAccountDialog from "../components/PayoutAccountDialog";
+import AdminContact from "../components/AdminContact";
 import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
-import { Label } from "../components/ui/label";
 import { Skeleton } from "../components/ui/skeleton";
 
 const money = (amount) =>
@@ -50,6 +49,19 @@ const titleise = (value) =>
     .replace(/_/g, " ")
     .replace(/^\w/, (c) => c.toUpperCase());
 
+const statusMessage = (status) => {
+  if (status === "pending" || status === "processing") {
+    return "Awaiting admin review. The amount stays reserved until then.";
+  }
+  if (status === "successful" || status === "completed") {
+    return "Paid out to your account.";
+  }
+  if (status === "failed" || status === "rejected") {
+    return "Rejected. The reserved amount went back to your available balance.";
+  }
+  return "";
+};
+
 export default function Wallet() {
   const wallet = useWalletStore((state) => state.wallet);
   const ledger = useWalletStore((state) => state.ledger);
@@ -71,7 +83,6 @@ export default function Wallet() {
   const savingPayout = useWalletStore((state) => state.savingPayout);
   const savePayoutAccount = useWalletStore((state) => state.savePayoutAccount);
 
-  const [amount, setAmount] = useState("");
   const [payoutOpen, setPayoutOpen] = useState(false);
 
   useEffect(() => {
@@ -81,22 +92,20 @@ export default function Wallet() {
   const balance = Number(wallet?.balance || 0);
   const pending = Number(wallet?.pending_balance || 0);
 
-  // Payouts need the payout-account route to exist AND an active account on it.
-  // Both come from the server; nothing here assumes either.
+  // The backend refuses a withdrawal unless the payout account is both active
+  // and verified, so the button only enables when a request can succeed.
   const hasActiveAccount = Boolean(payoutAccount?.is_active);
-  const canWithdraw = payoutSupported === true && hasActiveAccount;
+  const isVerified = hasActiveAccount && Boolean(payoutAccount?.is_verified);
+  const canWithdraw =
+    payoutSupported === true && isVerified && balance > 0 && !requesting;
 
   const submit = async (event) => {
     event.preventDefault();
-    const value = Number(amount);
-    if (!Number.isInteger(value) || value <= 0) {
-      return toast.error("Enter a whole rupee amount greater than zero.");
-    }
+    if (!canWithdraw) return;
     try {
-      await requestWithdrawal(value);
+      await requestWithdrawal();
       // Never announce success. The backend decides, and it starts as pending.
       toast.success("Withdrawal requested. It is pending admin review.");
-      setAmount("");
     } catch {
       toast.error(
         useWalletStore.getState().requestError || "Could not request withdrawal",
@@ -214,6 +223,16 @@ export default function Wallet() {
               Add details
             </Button>
           </div>
+        ) : payoutSupported === true && !isVerified ? (
+          <div
+            className="mt-3 flex items-start gap-2 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 p-4 text-sm text-muted-foreground"
+            data-testid="payout-unverified"
+          >
+            <Info size={15} className="mt-0.5 shrink-0 text-amber-600" />
+            Your payout details are saved but not verified yet. Withdrawals
+            open once the admin verifies them. Changing your details resets
+            verification.
+          </div>
         ) : null}
 
         {payoutAccount && (
@@ -246,36 +265,45 @@ export default function Wallet() {
           </div>
         )}
 
-        <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3">
-          <div className="min-w-[180px] flex-1 space-y-1.5">
-            <Label htmlFor="withdraw-amount">Amount</Label>
-            <Input
-              id="withdraw-amount"
-              type="number"
-              min={1}
-              step={1}
-              value={amount}
-              disabled={!canWithdraw || requesting}
-              onChange={(event) => setAmount(event.target.value)}
-              placeholder="0"
-              className="rounded-xl"
+        {/* The backend always withdraws the full available balance, so there
+            is no amount to choose. Showing an input here would be a lie. */}
+        <form onSubmit={submit} className="mt-4 space-y-3">
+          <div className="rounded-xl border border-border bg-secondary/30 p-4">
+            <div className="text-sm font-semibold">
+              Withdraw your full available balance
+            </div>
+            <div
+              className="mt-1 font-display text-2xl font-bold"
               data-testid="withdraw-amount"
-            />
+            >
+              {money(balance)}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              The whole amount is reserved when you submit. Money already
+              reserved for a pending request can't be requested again.
+            </p>
           </div>
           <Button
             type="submit"
-            disabled={!canWithdraw || requesting}
-            className="rounded-full"
+            disabled={!canWithdraw}
+            className="w-full rounded-full sm:w-auto"
             data-testid="withdraw-submit"
           >
             {requesting && <Loader2 size={14} className="mr-1.5 animate-spin" />}
-            {requesting ? "Requesting..." : "Request withdrawal"}
+            {requesting ? "Requesting..." : `Withdraw ${money(balance)}`}
           </Button>
         </form>
 
+        {isVerified && balance <= 0 && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            You need an available balance before you can request a withdrawal.
+          </p>
+        )}
+
         <p className="mt-3 text-xs text-muted-foreground">
-          Requests are reviewed and paid out manually. Money is reserved as soon
-          as you request it and stays pending until an admin completes it.
+          Payouts are sent manually by the admin after review. Approved
+          withdrawals add to your lifetime withdrawn total; they don't reduce
+          lifetime earned.
         </p>
       </section>
 
@@ -294,7 +322,7 @@ export default function Wallet() {
           {withdrawals.map((item) => (
             <li
               key={item.id}
-              className="flex flex-wrap items-center gap-3 px-5 py-3.5"
+              className="flex flex-wrap items-start gap-3 px-5 py-3.5"
               data-testid={`withdrawal-${item.id}`}
             >
               <div className="min-w-0 flex-1">
@@ -304,9 +332,34 @@ export default function Wallet() {
                 <div className="text-xs text-muted-foreground">
                   Requested {when(item.requested_at)}
                 </div>
-                {item.remarks && (
-                  <div className="mt-0.5 text-xs text-muted-foreground">
-                    {item.remarks}
+                {item.funds_reserved === false && (
+                  <div className="mt-1 text-xs font-semibold text-amber-700">
+                    Test request, no funds reserved
+                  </div>
+                )}
+                {statusMessage(item.status) && (
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {statusMessage(item.status)}
+                  </div>
+                )}
+                {item.payout_reference && (
+                  <div className="mt-1 break-all text-xs text-muted-foreground">
+                    Transaction reference: {item.payout_reference}
+                  </div>
+                )}
+                {item.remarks && item.remarks !== item.failure_reason && (
+                  <div className="mt-1 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+                    Admin message: {item.remarks}
+                  </div>
+                )}
+                {item.failure_reason && (
+                  <div className="mt-1 whitespace-pre-wrap break-words text-xs text-destructive">
+                    Rejection reason: {item.failure_reason}
+                  </div>
+                )}
+                {item.processed_at && (
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    Processed {when(item.processed_at)}
                   </div>
                 )}
               </div>
@@ -317,7 +370,7 @@ export default function Wallet() {
                 }`}
                 data-testid={`withdrawal-status-${item.id}`}
               >
-                {item.status}
+                {titleise(item.status)}
               </span>
             </li>
           ))}
@@ -379,6 +432,8 @@ export default function Wallet() {
           }
         }}
       />
+
+      <AdminContact />
     </div>
   );
 }

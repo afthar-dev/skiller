@@ -30,8 +30,12 @@ export default function Login() {
         return;
       }
 
-      const isCreator = user?.role === "creator" || user?.role === "admin";
-      navigate(isCreator ? "/dashboard" : "/home");
+      if (user?.role === "admin") {
+        navigate("/admin", { replace: true });
+        return;
+      }
+
+      navigate(user?.role === "creator" ? "/dashboard" : "/home");
     } catch (err) {
       toast.error(formatApiError(err.response?.data?.detail) || "Login failed");
     } finally {

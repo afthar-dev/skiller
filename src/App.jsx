@@ -39,6 +39,7 @@ import Learning from "./pages/Learning";
 import CRM from "./pages/CRM";
 // import CreatorStorefront from "./pages/CreatorStorefront";
 import Wallet from "./pages/Wallet";
+import AdminDashboard from "./pages/AdminDashboard";
 import Billing from "./pages/Billing";
 // import Community from "./pages/Community";
 // import GroupChat from "./pages/GroupChat";
@@ -73,6 +74,26 @@ const CreatorOnly = ({ children }) => {
   return children;
 };
 
+// Hides the admin page from everyone else. The real check is server-side:
+// every /admin route on the backend rejects non-admins with a 403.
+const AdminOnly = ({ children }) => {
+  const user = useAuthStore((state) => state.user);
+  const loading = useAuthStore((state) => state.loading);
+  if (loading)
+    return (
+      <div className="grid min-h-screen place-items-center text-muted-foreground">
+        Loading…
+      </div>
+    );
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== "admin") {
+    return (
+      <Navigate to={user.role === "creator" ? "/dashboard" : "/home"} replace />
+    );
+  }
+  return children;
+};
+
 const Shell = ({ children }) => <Layout>{children}</Layout>;
 
 const HomeRoute = () => {
@@ -100,6 +121,16 @@ function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route path="/verify-email/:token" element={<VerifyEmail />} />
+
+      {/* Admin has its own header and no student/creator sidebar. */}
+      <Route
+        path="/admin"
+        element={
+          <AdminOnly>
+            <AdminDashboard />
+          </AdminOnly>
+        }
+      />
 
       {/* Role-aware home */}
       <Route path="/home" element={<HomeRoute />} />
