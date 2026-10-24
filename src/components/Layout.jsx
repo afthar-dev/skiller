@@ -29,6 +29,7 @@ import XPBadge from "./XPBadge";
 // FUTURE_FEATURE: SearchBar remains preserved but must not mount while social search is deferred.
 // import SearchBar from "./SearchBar";
 import TrialBadge from "./TrialBadge";
+import { BETA_OPEN } from "../config/beta";
 import VerifyEmailBanner from "./VerifyEmailBanner";
 
 function buildNav(role) {
@@ -59,7 +60,7 @@ function buildNav(role) {
         { to: "/wallet", label: "Wallet", icon: Coins, tid: "nav-wallet" },
     ];
     const tail = [
-        { to: "/billing", label: "Subscription", icon: Crown, tid: "nav-billing" },
+        ...(BETA_OPEN ? [] : [{ to: "/billing", label: "Subscription", icon: Crown, tid: "nav-billing" }]),
         { to: "/leaderboard", label: "Leaderboard", icon: Trophy, tid: "nav-leaderboard" },
     ];
     return isCreator ? [...creatorNav, ...creatorOnly, ...tail] : [...studentNav, ...tail];
