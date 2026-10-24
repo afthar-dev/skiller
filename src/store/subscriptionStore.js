@@ -12,9 +12,10 @@ import { loadRazorpay } from "../lib/razorpay";
 //
 // Deliberately not used:
 //   GET  /billing/plans              returns 500 on the deployed backend
-//   POST /subscriptions/start-trial  registration already grants 30 days on the
-//                                    user row; calling this creates a second,
-//                                    independently drifting expiry clock
+//   POST /subscriptions/start-trial  not called from this store. lib/betaAccess
+//                                    uses it only when course creation is
+//                                    blocked (the course gate reads the
+//                                    subscription row, not the user row)
 //
 // /billing/me is a rendering source only. It is never treated as permission:
 // the backend's own 403s remain the authority on what a user may do.

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Crown } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { BETA_OPEN } from "../config/beta";
 
 export default function TrialBadge({ compact }) {
     const { user } = useAuth();
@@ -10,7 +11,7 @@ export default function TrialBadge({ compact }) {
 
     useEffect(() => {
         let cancel = false;
-        if (!user) return;
+        if (!user || BETA_OPEN) return;
         api.get("/billing/me")
             .then((r) => {
                 if (!cancel) setInfo(r.data);
@@ -20,6 +21,21 @@ export default function TrialBadge({ compact }) {
             cancel = true;
         };
     }, [user?.id]);
+
+    if (BETA_OPEN) {
+        if (!user) return null;
+        return (
+            <span
+                className={`inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 font-bold text-emerald-600 dark:text-emerald-300 ${
+                    compact ? "px-2 py-0.5 text-[10px]" : "px-3 py-1.5 text-xs"
+                }`}
+                data-testid="beta-badge"
+            >
+                <Crown size={compact ? 10 : 12} />
+                Open beta · Free
+            </span>
+        );
+    }
 
     if (!user || !info) return null;
 

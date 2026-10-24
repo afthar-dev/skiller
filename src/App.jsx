@@ -40,6 +40,7 @@ import CRM from "./pages/CRM";
 import Wallet from "./pages/Wallet";
 import AdminDashboard from "./pages/AdminDashboard";
 import Billing from "./pages/Billing";
+import { BETA_OPEN } from "./config/beta";
 // import Community from "./pages/Community";
 // import GroupChat from "./pages/GroupChat";
 import VerifyEmail from "./pages/VerifyEmail";
@@ -333,11 +334,15 @@ function AppRoutes() {
       <Route
         path="/billing"
         element={
-          <Protected>
-            <Shell>
-              <Billing />
-            </Shell>
-          </Protected>
+          BETA_OPEN ? (
+            <Navigate to="/home" replace />
+          ) : (
+            <Protected>
+              <Shell>
+                <Billing />
+              </Shell>
+            </Protected>
+          )
         }
       />
       <Route

@@ -7,6 +7,7 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { toast } from "sonner";
 import ThemeToggle from "../components/ThemeToggle";
+import { BETA_OPEN } from "../config/beta";
 import OtpStep, { errorText } from "../components/OtpStep";
 import { GraduationCap, Briefcase, Gift } from "lucide-react";
 
@@ -107,6 +108,14 @@ export default function Register() {
             <h1 className="font-display text-3xl font-bold tracking-tight">
               Create your account
             </h1>
+            {BETA_OPEN && (
+              <p
+                className="mt-2 inline-block rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-300"
+                data-testid="beta-note"
+              >
+                Open beta: free for everyone while we grow
+              </p>
+            )}
             <p className="mt-1 text-sm text-muted-foreground">
               Already here?{" "}
               <Link
@@ -219,7 +228,7 @@ export default function Register() {
                   Joining via referral code <strong>
                     {form.referral_code}
                   </strong>{" "}
-                  — your friend earns 500 tokens when you go premium.
+                  {BETA_OPEN ? "— welcome aboard!" : "— your friend earns 500 tokens when you go premium."}
                 </div>
               )}
             </form>

@@ -7,6 +7,7 @@ import CourseStudioEditor from "../components/course-studio/CourseStudioEditor";
 import DeleteConfirmModal from "../components/DeleteConfirmModal";
 import ConfirmModal from "../components/ConfirmModal";
 import { useCourseStore } from "../store/courseStore";
+import { courseErrorMessage } from "../lib/betaAccess";
 
 export default function CourseStudio() {
   const { courseId } = useParams();
@@ -191,10 +192,7 @@ export default function CourseStudio() {
       toast.success(isEditing ? "Course details and lessons updated." : "Course published.");
       navigate("/dashboard/courses");
     } catch (error) {
-      toast.error(
-        formatApiError(error.response?.data?.detail) ||
-          "Could not save course changes.",
-      );
+      toast.error(courseErrorMessage(error, "Could not save course changes."));
     }
   };
 

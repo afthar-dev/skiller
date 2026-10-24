@@ -7,6 +7,12 @@ import {
 } from "../lib/courseStudio";
 import { loadRazorpay } from "../lib/razorpay";
 import { useAuthStore } from "./authStore";
+import { BETA_OPEN } from "../config/beta";
+import {
+  courseErrorMessage,
+  needsSubscription,
+  startFreeTrial,
+} from "../lib/betaAccess";
 
 const buildCategories = (courses = []) => [
   "All",
@@ -255,18 +261,32 @@ export const useCourseStore = create((set, get) => ({
         }),
       );
 
-      const { data } = await api.post("/courses", {
+      const body = {
         ...coursePayload(course),
         lesson_items: lessonItems,
-      });
+      };
+
+      let data;
+      try {
+        ({ data } = await api.post("/courses", body));
+      } catch (err) {
+        // Open beta: no subscription screen exists, so start the free trial
+        // and retry once instead of surfacing a dead-end 403.
+        const user = useAuthStore.getState().user;
+        const trialReady =
+          BETA_OPEN &&
+          user?.role === "creator" &&
+          needsSubscription(err) &&
+          (await startFreeTrial(user).catch(() => false));
+        if (!trialReady) throw err;
+        ({ data } = await api.post("/courses", body));
+      }
 
       await get().fetchCourses();
 
       return data;
     } catch (err) {
-      const message =
-        formatApiError(err.response?.data?.detail) ||
-        "Could not create course.";
+      const message = courseErrorMessage(err, "Could not create course.");
 
       set({
         studioError: message,
@@ -353,9 +373,7 @@ export const useCourseStore = create((set, get) => ({
 
       return true;
     } catch (err) {
-      const message =
-        formatApiError(err.response?.data?.detail) ||
-        "Could not save course changes.";
+      const message = courseErrorMessage(err, "Could not save course changes.");
 
       set({
         studioError: message,
