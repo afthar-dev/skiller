@@ -467,7 +467,12 @@ function NewCourseDialog({ open, setOpen, onCreated, createCourse }) {
       setThumbnail("");
       onCreated?.();
     } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed");
+      // The store already turned the backend error into a readable message.
+      toast.error(
+        useCourseStore.getState().studioError ||
+          error.response?.data?.detail ||
+          "Failed",
+      );
     } finally {
       setSubmitting(false);
     }
