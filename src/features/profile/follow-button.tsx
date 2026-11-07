@@ -31,8 +31,24 @@ export function FollowButton({ handle }: { handle: string }) {
       const key = profileKeys.profile(handle);
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<PublicProfile>(key);
-      if (previous) queryClient.setQueryData<PublicProfile>(key, { ...previous, isFollowing: next });
+      if (previous) {
+        // The header count reads this same entry, so it moves with the button.
+        const delta = next === previous.isFollowing ? 0 : next ? 1 : -1;
+        queryClient.setQueryData<PublicProfile>(key, {
+          ...previous,
+          isFollowing: next,
+          followersCount: Math.max(0, (previous.followersCount ?? 0) + delta),
+        });
+      }
       return { previous };
+    },
+    // Whatever happened, take the real counts and lists from the server.
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: profileKeys.profile(handle) }),
+        queryClient.invalidateQueries({ queryKey: profileKeys.people(handle, "followers") }),
+        me ? queryClient.invalidateQueries({ queryKey: profileKeys.profile(me.profile.handle) }) : undefined,
+      ]);
     },
     onError: (error, _next, context) => {
       if (context?.previous) queryClient.setQueryData(profileKeys.profile(handle), context.previous);

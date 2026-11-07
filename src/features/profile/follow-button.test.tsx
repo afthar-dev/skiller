@@ -59,7 +59,8 @@ describe("FollowButton", () => {
   });
 
   it("unfollows with DELETE", async () => {
-    get.mockResolvedValue(view(true));
+    // The settled request refetches, so the second read already shows the unfollow.
+    get.mockResolvedValueOnce(view(true)).mockResolvedValue(view(false));
     del.mockResolvedValue({ data: undefined, response: { status: 204 } });
     renderButton();
     const following = await screen.findByRole("button", { name: "Following" });

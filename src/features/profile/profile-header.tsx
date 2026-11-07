@@ -1,8 +1,8 @@
 import { BadgeCheck, MapPin } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { colourFor, initials, safeHref } from "./format";
+import { ProfileCounts } from "./profile-counts";
 import type { PublicProfile } from "./types";
 
 type HeaderProfile = Pick<
@@ -48,14 +48,7 @@ export function ProfileHeader({ profile, actions }: { profile: HeaderProfile; ac
             <MapPin className="size-4" aria-hidden /> {profile.location}
           </p>
         )}
-        <p className="mt-3 flex gap-5 text-sm">
-          <Link href={`/u/${profile.handle}/followers`} className={link}>
-            <strong>{profile.followersCount}</strong> {profile.followersCount === 1 ? "follower" : "followers"}
-          </Link>
-          <Link href={`/u/${profile.handle}/following`} className={link}>
-            <strong>{profile.followingCount}</strong> following
-          </Link>
-        </p>
+        <ProfileCounts handle={profile.handle} followersCount={profile.followersCount} followingCount={profile.followingCount} />
         {links.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {links.map((l) => (
