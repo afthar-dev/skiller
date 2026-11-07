@@ -22,7 +22,12 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/lib/api/schema.gen.ts", "coverage/**"]),
+  {
+    // Playwright fixtures take a callback named `use`, which the hooks rule mistakes for React's.
+    files: ["e2e/**"],
+    rules: { "react-hooks/rules-of-hooks": "off" },
+  },
+  globalIgnores([".next/**", ".next-e2e/**", "test-results/**", "playwright-report/**", "out/**", "build/**", "next-env.d.ts", "src/lib/api/schema.gen.ts", "coverage/**"]),
 ]);
 
 export default eslintConfig;

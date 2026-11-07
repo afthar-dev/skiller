@@ -8,5 +8,6 @@ export { CodeForm } from "./code-form";
 export type { VerifyResult } from "./code-form";
 export { OnboardingForm } from "./onboarding-form";
 export { StepUpDialog, requestStepUp } from "./step-up-dialog";
+export { E2eHook } from "./e2e-hook";
 export { getChallenge, setChallenge, subscribeChallenge } from "./challenge-store";
 export type { Challenge } from "./challenge-store";

@@ -1,0 +1,158 @@
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, openSync } from "node:fs";
+import type { Server } from "node:http";
+import { resolve } from "node:path";
+import { startFakeResend } from "./fake-resend";
+import { ports, SUPER_ADMIN_EMAIL, urls } from "./ports";
+
+const root = resolve(__dirname, "../..");
+const backendDir = resolve(root, process.env.BACKEND_DIR ?? "../skiller-backend");
+const logDir = resolve(root, "test-results/stack");
+const isWindows = process.platform === "win32";
+
+const secret = "e2e-secret-e2e-secret-e2e-secret-0123456789";
+const dbUrl = `postgresql://skiller:skiller@localhost:${ports.pg}/skiller`;
+
+const backendEnv: NodeJS.ProcessEnv = {
+  ...process.env,
+  NODE_ENV: "development",
+  PORT: String(ports.api),
+  DATABASE_URL: dbUrl,
+  REDIS_URL: `redis://localhost:${ports.redis}`,
+  JWT_SECRET: secret,
+  OTP_PEPPER: `${secret}-otp`,
+  PLAYBACK_SECRET: `${secret}-playback`,
+  CORS_ORIGINS: urls.web,
+  WEB_BASE_URL: urls.web,
+  COOKIE_DOMAIN: "localhost",
+  R2_ACCOUNT_ID: "test",
+  R2_ACCESS_KEY_ID: "minioadmin",
+  R2_SECRET_ACCESS_KEY: "minioadmin",
+  R2_PUBLIC_BUCKET: "skiller-public",
+  R2_PRIVATE_BUCKET: "skiller-private",
+  R2_ENDPOINT: `http://localhost:${ports.minio}`,
+  R2_PUBLIC_BASE_URL: `http://localhost:${ports.minio}/skiller-public`,
+  R2_PLAYBACK_BASE_URL: "http://localhost:8787",
+  RESEND_API_KEY: "re_e2e",
+  RESEND_FROM_ADDRESS: "Skiller <no-reply@skiller.test>",
+  RESEND_WEBHOOK_SECRET: "whsec_dGVzdHNlY3JldA==",
+  RESEND_BASE_URL: urls.resend,
+  // Dummy values: nothing in these flows calls Razorpay.
+  RAZORPAY_KEY_ID: "rzp_test_e2e",
+  RAZORPAY_KEY_SECRET: "e2e-key-secret",
+  RAZORPAY_WEBHOOK_SECRET: "e2e-webhook-secret",
+  RAZORPAYX_ACCOUNT_NUMBER: "2323230000000001",
+  RAZORPAYX_WEBHOOK_SECRET: "e2e-webhook-secret-x",
+  SUPER_ADMIN_EMAIL,
+  // One proxy hop: the API takes the client IP from X-Forwarded-For, so each test can have its own address
+  // and the per-IP limits (20 codes per 15 minutes) never couple unrelated tests.
+  TRUST_PROXY: "1",
+  LOG_LEVEL: "warn",
+};
+
+const webEnv: NodeJS.ProcessEnv = {
+  ...process.env,
+  NEXT_PUBLIC_API_URL: urls.api,
+  NEXT_PUBLIC_SITE_URL: urls.web,
+  // Only this build exposes the test hook for the step-up flow; ordinary builds never set it.
+  NEXT_PUBLIC_E2E_HOOKS: "1",
+  E2E_DIST_DIR: ".next-e2e",
+};
+
+const children: ChildProcess[] = [];
+let resend: Server | undefined;
+
+function log(msg: string) {
+  console.log(`[e2e stack] ${msg}`);
+}
+
+function run(cmd: string, args: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv; label: string }) {
+  log(opts.label);
+  execFileSync(cmd, args, { cwd: opts.cwd, env: opts.env ?? process.env, stdio: "inherit", shell: isWindows });
+}
+
+function start(name: string, cmd: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): ChildProcess {
+  mkdirSync(logDir, { recursive: true });
+  const out = openSync(resolve(logDir, `${name}.log`), "w");
+  const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", out, out], shell: isWindows, windowsHide: true });
+  children.push(child);
+  log(`started ${name} (pid ${child.pid})`);
+  return child;
+}
+
+function killTree(child: ChildProcess) {
+  if (!child.pid || child.exitCode !== null) return;
+  try {
+    if (isWindows) execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    else process.kill(-child.pid);
+  } catch {
+    // already gone
+  }
+}
+
+async function waitFor(url: string, label: string, ms = 120_000) {
+  const deadline = Date.now() + ms;
+  let last = "";
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+      last = `HTTP ${res.status}`;
+    } catch (e) {
+      last = (e as Error).message;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`${label} did not become ready at ${url}: ${last}. See ${logDir}`);
+}
+
+const compose = (...args: string[]) =>
+  run("docker", ["compose", "-f", "docker-compose.e2e.yml", ...args], {
+    cwd: root,
+    env: { ...process.env, E2E_PG_PORT: String(ports.pg), E2E_REDIS_PORT: String(ports.redis), E2E_MINIO_PORT: String(ports.minio) },
+    label: `docker compose ${args.join(" ")}`,
+  });
+
+async function teardown() {
+  log("stopping");
+  children.forEach(killTree);
+  await new Promise<void>((r) => (resend ? resend.close(() => r()) : r()));
+  if (process.env.E2E_KEEP_SERVICES === "1") return; // faster reruns while developing; remove them with `pnpm e2e:down`
+  try {
+    compose("down", "-v", "--remove-orphans");
+  } catch (e) {
+    console.error("docker compose down failed", e);
+  }
+}
+
+/** Playwright global setup: backing services, fake Resend, migrated and seeded backend (API + worker), built web app. */
+export default async function setup() {
+  if (!existsSync(backendDir)) throw new Error(`Backend not found at ${backendDir}. Set BACKEND_DIR.`);
+  try {
+    compose("up", "-d", "--wait", "postgres", "redis");
+    compose("up", "-d", "minio");
+    // A reused Redis would still hold the last run's sign-in limits (5 codes per email per 15 minutes).
+    compose("exec", "-T", "redis", "redis-cli", "flushall");
+    resend = await startFakeResend(ports.resend);
+
+    if (process.env.E2E_BUILD_BACKEND === "1" || !existsSync(resolve(backendDir, "dist/main.js"))) {
+      run("pnpm", ["build"], { cwd: backendDir, env: backendEnv, label: "building backend" });
+    }
+    run("pnpm", ["exec", "prisma", "migrate", "deploy"], { cwd: backendDir, env: backendEnv, label: "migrating" });
+    run("node", ["dist/release/prisma/seed.js"], { cwd: backendDir, env: backendEnv, label: "seeding" });
+
+    start("api", "node", ["dist/main.js"], backendDir, backendEnv);
+    start("worker", "node", ["dist/worker.js"], backendDir, backendEnv);
+    await waitFor(`${urls.api}/v1/health`, "API");
+
+    if (process.env.E2E_SKIP_WEB_BUILD !== "1" || !existsSync(resolve(root, ".next-e2e/BUILD_ID"))) {
+      run("pnpm", ["exec", "next", "build"], { cwd: root, env: webEnv, label: "building web" });
+    }
+    start("web", "pnpm", ["exec", "next", "start", "-p", String(ports.web)], root, webEnv);
+    await waitFor(`${urls.web}/`, "web app");
+  } catch (e) {
+    await teardown();
+    throw e;
+  }
+  return teardown;
+}
