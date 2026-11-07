@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import type { Me } from "@/features/auth";
+import { isActive, navItems } from "./nav-items";
+
+const base = {
+  user: { id: "u1" },
+  profile: { userId: "u1", handle: "ada", displayName: "Ada", isCreator: false, updatedAt: "x" },
+  roles: [],
+  permissions: [],
+} as unknown as Me;
+
+const withMe = (patch: { isCreator?: boolean; permissions?: string[] }): Me =>
+  ({
+    ...base,
+    profile: { ...base.profile, isCreator: patch.isCreator ?? false },
+    permissions: patch.permissions ?? [],
+  }) as Me;
+
+const labels = (me: Me | null) => navItems(me).map((i) => i.label);
+
+describe("navItems", () => {
+  it("lists the five decided items in order", () => {
+    expect(labels(base)).toEqual(["Home", "Courses", "Reels", "Messages", "Profile"]);
+  });
+  it("sends not-yet-built sections to /soon and Profile to the member's page", () => {
+    const byLabel = Object.fromEntries(navItems(base).map((i) => [i.label, i.href]));
+    expect(byLabel.Home).toBe("/home");
+    expect(byLabel.Courses).toMatch(/^\/soon/);
+    expect(byLabel.Reels).toMatch(/^\/soon/);
+    expect(byLabel.Messages).toMatch(/^\/soon/);
+    expect(byLabel.Profile).toBe("/u/ada");
+  });
+  it("shows Studio only to creators", () => {
+    expect(labels(withMe({ isCreator: true }))).toContain("Studio");
+    expect(labels(base)).not.toContain("Studio");
+  });
+  it("shows Admin only with an admin-area permission", () => {
+    expect(labels(withMe({ permissions: ["course.create", "media.upload"] }))).not.toContain("Admin");
+    expect(labels(withMe({ permissions: ["user.view"] }))).toContain("Admin");
+  });
+  it("still returns the core items when signed out", () => {
+    expect(labels(null)).toEqual(["Home", "Courses", "Reels", "Messages", "Profile"]);
+  });
+});
+
+describe("isActive", () => {
+  it("matches the exact path and nested paths", () => {
+    expect(isActive("/home", "/home")).toBe(true);
+    expect(isActive("/u/ada", "/u/ada/followers")).toBe(true);
+    expect(isActive("/home", "/homework")).toBe(false);
+  });
+  it("never marks /soon targets as current", () => {
+    expect(isActive("/soon?feature=courses", "/soon")).toBe(false);
+  });
+});

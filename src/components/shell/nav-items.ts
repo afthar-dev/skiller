@@ -1,0 +1,57 @@
+import { BookOpen, Clapperboard, House, MessageCircle, ShieldCheck, Store, UserRound, type LucideIcon } from "lucide-react";
+import type { Me } from "@/features/auth";
+
+export type NavItem = {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  /** Permission that unlocks this entry, when it is permission gated. */
+  permission?: string;
+  /** Shown in the phone bottom bar. Admin stays in the sidebar and user menu only. */
+  bottom: boolean;
+};
+
+/** Any one of these opens the Admin entry. They are the platform's admin-area permissions. */
+export const ADMIN_PERMISSIONS = [
+  "user.view",
+  "user.suspend",
+  "rbac.view",
+  "rbac.manage",
+  "audit.view",
+  "moderation.review",
+  "course.review",
+  "course.manage_any",
+  "billing.view_any",
+  "finance.view",
+  "settings.manage",
+  "flags.manage",
+  "analytics.view",
+] as const;
+
+// Sections that land in later phases go to a neutral "arrives soon" page.
+const soon = (feature: string) => `/soon?feature=${feature}`;
+
+export function navItems(me: Me | null): NavItem[] {
+  const items: NavItem[] = [
+    { label: "Home", href: "/home", icon: House, bottom: true },
+    { label: "Courses", href: soon("courses"), icon: BookOpen, bottom: true },
+    { label: "Reels", href: soon("reels"), icon: Clapperboard, bottom: true },
+    { label: "Messages", href: soon("messages"), icon: MessageCircle, bottom: true },
+    { label: "Profile", href: me ? `/u/${me.profile.handle}` : "/home", icon: UserRound, bottom: true },
+  ];
+  if (me?.profile.isCreator) {
+    items.push({ label: "Studio", href: soon("studio"), icon: Store, bottom: true });
+  }
+  const adminPermission = ADMIN_PERMISSIONS.find((p) => me?.permissions.includes(p));
+  if (adminPermission) {
+    items.push({ label: "Admin", href: soon("admin"), icon: ShieldCheck, permission: adminPermission, bottom: false });
+  }
+  return items;
+}
+
+/** True when `pathname` is the item's page or inside it. "Arrives soon" targets are never current. */
+export function isActive(href: string, pathname: string): boolean {
+  const path = href.split("?")[0];
+  if (path === "/soon") return false;
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
