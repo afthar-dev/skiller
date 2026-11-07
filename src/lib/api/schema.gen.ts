@@ -4630,20 +4630,20 @@ export interface operations {
                             userId: string;
                             handle: string;
                             displayName: string;
-                            headline?: string | null;
-                            about?: string | null;
-                            avatarAssetId?: string | null;
-                            bannerAssetId?: string | null;
-                            location?: string | null;
-                            links?: {
+                            headline: string | null;
+                            about: string | null;
+                            avatarAssetId: string | null;
+                            bannerAssetId: string | null;
+                            location: string | null;
+                            links: {
                                 label?: string;
                                 url?: string;
                             }[];
-                            followersCount?: number;
-                            followingCount?: number;
+                            followersCount: number;
+                            followingCount: number;
                             isCreator: boolean;
                             /** Format: date-time */
-                            verifiedAt?: string | null;
+                            verifiedAt: string | null;
                             /** Format: date-time */
                             updatedAt: string;
                             /**
@@ -4717,20 +4717,20 @@ export interface operations {
                         userId: string;
                         handle: string;
                         displayName: string;
-                        headline?: string | null;
-                        about?: string | null;
-                        avatarAssetId?: string | null;
-                        bannerAssetId?: string | null;
-                        location?: string | null;
-                        links?: {
+                        headline: string | null;
+                        about: string | null;
+                        avatarAssetId: string | null;
+                        bannerAssetId: string | null;
+                        location: string | null;
+                        links: {
                             label?: string;
                             url?: string;
                         }[];
-                        followersCount?: number;
-                        followingCount?: number;
+                        followersCount: number;
+                        followingCount: number;
                         isCreator: boolean;
                         /** Format: date-time */
-                        verifiedAt?: string | null;
+                        verifiedAt: string | null;
                         /** Format: date-time */
                         updatedAt: string;
                         /**
@@ -5053,20 +5053,20 @@ export interface operations {
                         userId: string;
                         handle: string;
                         displayName: string;
-                        headline?: string | null;
-                        about?: string | null;
-                        avatarAssetId?: string | null;
-                        bannerAssetId?: string | null;
-                        location?: string | null;
-                        links?: {
+                        headline: string | null;
+                        about: string | null;
+                        avatarAssetId: string | null;
+                        bannerAssetId: string | null;
+                        location: string | null;
+                        links: {
                             label?: string;
                             url?: string;
                         }[];
-                        followersCount?: number;
-                        followingCount?: number;
+                        followersCount: number;
+                        followingCount: number;
                         isCreator: boolean;
                         /** Format: date-time */
-                        verifiedAt?: string | null;
+                        verifiedAt: string | null;
                         /** Format: date-time */
                         updatedAt: string;
                         experience: {

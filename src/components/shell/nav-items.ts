@@ -7,7 +7,7 @@ export type NavItem = {
   icon: LucideIcon;
   /** Permission that unlocks this entry, when it is permission gated. */
   permission?: string;
-  /** Shown in the phone bottom bar. Admin stays in the sidebar and user menu only. */
+  /** Shown in the phone bottom bar. Studio and Admin stay in the sidebar and user menu only. */
   bottom: boolean;
 };
 
@@ -40,7 +40,7 @@ export function navItems(me: Me | null): NavItem[] {
     { label: "Profile", href: me ? `/u/${me.profile.handle}` : "/home", icon: UserRound, bottom: true },
   ];
   if (me?.profile.isCreator) {
-    items.push({ label: "Studio", href: soon("studio"), icon: Store, bottom: true });
+    items.push({ label: "Studio", href: soon("studio"), icon: Store, bottom: false });
   }
   const adminPermission = ADMIN_PERMISSIONS.find((p) => me?.permissions.includes(p));
   if (adminPermission) {

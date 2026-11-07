@@ -38,14 +38,15 @@ describe("BottomNav", () => {
     render(<BottomNav />);
     expect(links().find((l) => l.getAttribute("aria-current") === "page")?.textContent).toBe("Profile");
   });
-  it("shows Studio to a creator and not to anyone else", () => {
+  it("keeps five items for a creator: Studio lives in the sidebar and user menu only", () => {
     meValue = me(true);
-    const { unmount } = render(<BottomNav />);
-    expect(links().map((l) => l.textContent)).toContain("Studio");
-    unmount();
-    meValue = me(false);
     render(<BottomNav />);
-    expect(links().map((l) => l.textContent)).not.toContain("Studio");
+    expect(links().map((l) => l.textContent)).toEqual(["Home", "Courses", "Reels", "Messages", "Profile"]);
+  });
+  it("keeps five items for an admin creator too", () => {
+    meValue = me(true, ["user.view"]);
+    render(<BottomNav />);
+    expect(links()).toHaveLength(5);
   });
   it("never shows Admin without admin permissions", () => {
     render(<BottomNav />);

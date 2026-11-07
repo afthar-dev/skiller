@@ -34,6 +34,11 @@ describe("navItems", () => {
     expect(labels(withMe({ isCreator: true }))).toContain("Studio");
     expect(labels(base)).not.toContain("Studio");
   });
+  it("keeps Studio and Admin out of the phone bottom bar", () => {
+    const items = navItems(withMe({ isCreator: true, permissions: ["user.view"] }));
+    expect(items.filter((i) => i.bottom).map((i) => i.label)).toEqual(["Home", "Courses", "Reels", "Messages", "Profile"]);
+    expect(items.map((i) => i.label)).toEqual(expect.arrayContaining(["Studio", "Admin"]));
+  });
   it("shows Admin only with an admin-area permission", () => {
     expect(labels(withMe({ permissions: ["course.create", "media.upload"] }))).not.toContain("Admin");
     expect(labels(withMe({ permissions: ["user.view"] }))).toContain("Admin");
