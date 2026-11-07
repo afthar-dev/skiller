@@ -35,7 +35,13 @@ export function useRevokeSession() {
     mutationFn: async (id: string) => {
       unwrap(await api.DELETE("/v1/auth/sessions/{id}", { params: { path: { id } } }));
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: settingsKeys.sessions }),
+    onSuccess: (_data, id) => {
+      // Revoking the session in use ends it for the server too: reading the list again would only fail with a 401 and
+      // race the sign-out that follows. The caller signs out instead.
+      const current = queryClient.getQueryData<SessionsResponse>(settingsKeys.sessions)?.items.find((s) => s.id === id)?.current;
+      if (current) return;
+      return queryClient.invalidateQueries({ queryKey: settingsKeys.sessions });
+    },
   });
 }
 

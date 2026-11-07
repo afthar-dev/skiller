@@ -13,6 +13,8 @@ export type Session = {
   error: unknown;
   /** True once a signed-in session was lost and the provider already redirected to sign-in. */
   sessionLost: boolean;
+  /** True from the moment the member chooses to sign out until the app has left the page they were on. */
+  signingOut: boolean;
   can(permission: string): boolean;
   signOut(): Promise<void>;
   /** Re-reads `GET /v1/me` with the current access token (used right after sign-in and profile edits). */

@@ -7,16 +7,16 @@ import { useSession } from "./use-session";
 
 /** Client gate for member screens. Signed-out visitors go to /sign-in?next=<path>. */
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { status, error, sessionLost, retry } = useSession();
+  const { status, error, sessionLost, signingOut, retry } = useSession();
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    // After a lost session the provider has already redirected (with its message).
-    if (status !== "signedOut" || sessionLost) return;
+    // After a lost session the provider has already redirected (with its message); after a deliberate sign-out it is heading home.
+    if (status !== "signedOut" || sessionLost || signingOut) return;
     const next = encodeURIComponent(pathname + window.location.search);
     router.replace(`/sign-in?next=${next}`);
-  }, [status, sessionLost, pathname, router]);
+  }, [status, sessionLost, signingOut, pathname, router]);
 
   if (error && status !== "signedIn") return <ErrorState error={error} onRetry={() => void retry()} />;
   if (status === "loading") return <Loading label="Loading your account" />;

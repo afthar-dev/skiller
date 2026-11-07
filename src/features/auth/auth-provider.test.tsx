@@ -137,4 +137,19 @@ describe("AuthProvider", () => {
     await waitFor(() => expect(seen).toHaveBeenCalledWith("signed-out"));
     other.close();
   });
+
+  it("signing out after the server ended this session still goes home, not to the lost-session page", async () => {
+    refresh.mockResolvedValue("tok");
+    get.mockResolvedValue({ data: me, response: { status: 200 } });
+    // The member just revoked this very device: the logout call is refused and the failed refresh reports the session lost.
+    post.mockImplementation(async () => {
+      lostCb?.();
+      return { error: { error: { code: "UNAUTHENTICATED", message: "x" } }, response: { status: 401 } };
+    });
+    mount();
+    await waitFor(() => expect(status()).toHaveTextContent("signedIn"));
+    act(() => screen.getByText("out").click());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
 });

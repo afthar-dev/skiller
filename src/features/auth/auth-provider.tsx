@@ -17,6 +17,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [sessionLost, setSessionLost] = useState(false);
+  // The page the member signed out from. They are "signing out" only while still on it; once the app moves on, the gate applies again.
+  const [signedOutFrom, setSignedOutFrom] = useState<string | null>(null);
+  const signingOut = signedOutFrom !== null && signedOutFrom === pathname;
 
   const statusRef = useRef(status);
   const pathRef = useRef(pathname);
@@ -41,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       const data = unwrap(await api.GET("/v1/me")) as Me;
       redirected.current = false;
+      setSignedOutFrom(null);
       setMe(data);
       setError(null);
       setSessionLost(false);
@@ -102,12 +106,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [endSession]);
 
   const signOut = useCallback(async () => {
+    // From here on this is a deliberate sign-out, not a lost session: even if the server already ended the session
+    // (the member just revoked this device) the failed calls below must not send them to sign-in with a notice.
+    redirected.current = true;
+    setSignedOutFrom(pathRef.current ?? "/"); // tells RequireAuth not to send the member to sign-in on the way out
     try {
       await api.POST("/v1/auth/logout");
     } catch {
       // The local session ends even if the server could not be reached.
     }
-    redirected.current = true; // this is a deliberate sign-out, not a lost session
     endSession(false);
     channel.current?.postMessage("signed-out");
     router.replace("/");
@@ -119,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       me,
       error,
       sessionLost,
+      signingOut,
       can: (permission: string) => me?.permissions.includes(permission) ?? false,
       signOut,
       reload: () => load(false),
@@ -128,7 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return load(true);
       },
     }),
-    [status, me, error, sessionLost, signOut, load],
+    [status, me, error, sessionLost, signingOut, signOut, load],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
