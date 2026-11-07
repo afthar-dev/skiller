@@ -7,7 +7,7 @@ export default function NotFound() {
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-1 flex-col justify-center gap-6 px-4 py-10">
       <Logo />
       <div className="flex flex-col gap-2">
-        <p className="font-display text-7xl font-black tracking-tight text-primary">404</p>
+        <p className="font-display text-7xl font-black tracking-tight text-link">404</p>
         <h1 className="font-display text-3xl font-extrabold tracking-tight">We could not find that page</h1>
         <p className="text-muted-foreground">It may have moved, or the address may be mistyped.</p>
       </div>

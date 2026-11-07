@@ -83,7 +83,7 @@ function ProfileSheet() {
         <p className="mt-4 text-xs font-semibold text-muted-foreground">Selling</p>
         <div className="mt-1.5 flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2.5 text-sm">
           <span className="font-medium">Logo animation sprint</span>
-          <span className="shrink-0 font-bold text-primary dark:text-red-400">Open for orders</span>
+          <span className="shrink-0 font-bold text-link">Open for orders</span>
         </div>
       </div>
       <figcaption className="mt-5 text-center text-xs text-muted-foreground lg:text-right">
@@ -101,7 +101,7 @@ export default function LandingPage() {
           <h1 className="font-display text-[2.75rem] leading-[1.02] font-black tracking-[-0.02em] text-balance sm:text-6xl lg:text-[5rem]">
             Learn it.
             <br />
-            <span className="text-primary">Sell it.</span>
+            <span className="text-link">Sell it.</span>
             <br />
             Be known for it.
           </h1>
@@ -134,7 +134,7 @@ export default function LandingPage() {
               <div key={row.word} className="grid gap-3 py-8 lg:grid-cols-[1fr_1.4fr] lg:gap-12 lg:py-10">
                 <p className="font-display text-5xl font-black tracking-tight sm:text-6xl">
                   {row.word}
-                  <span className="text-primary">.</span>
+                  <span className="text-link">.</span>
                 </p>
                 <div className="max-w-xl">
                   <h3 className="font-display text-xl font-bold">{row.heading}</h3>

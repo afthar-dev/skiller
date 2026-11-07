@@ -147,7 +147,7 @@ export function StepUpDialog() {
           />
         ) : null}
         {shownError && (
-          <p id="step-up-error" role="alert" className="text-center text-sm text-destructive">
+          <p id="step-up-error" role="alert" className="text-center text-sm text-error">
             {shownError}
           </p>
         )}

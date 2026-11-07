@@ -97,7 +97,7 @@ export function OnboardingForm({ next }: { next?: string | null }) {
           )}
         />
         {formError && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-error">
             {formError}
           </p>
         )}

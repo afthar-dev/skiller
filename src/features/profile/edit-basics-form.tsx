@@ -105,7 +105,7 @@ export function EditBasicsForm({ profile }: { profile: Pick<PublicProfile, "disp
           )}
         />
         {formError && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-error">
             {formError}
           </p>
         )}

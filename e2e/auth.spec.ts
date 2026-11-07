@@ -1,4 +1,4 @@
-import { enterCode, expect, latestCode, newDevice, newMember, openAccountMenu, signIn, signOutFromMenu, test, uniqueEmail } from "./support/test";
+import { codeAfter, enterCode, expect, mailCount, newDevice, newMember, openAccountMenu, signIn, signOutFromMenu, test, uniqueEmail } from "./support/test";
 
 test("new user signs in, onboards, and stays signed in after reload", async ({ page }) => {
   await newMember(page, "Asha Rao");
@@ -12,8 +12,9 @@ test("wrong code shows a message, then the right code works", async ({ page }) =
   const email = uniqueEmail();
   await page.goto("/sign-in");
   await page.getByLabel("Email address").fill(email);
+  const before = await mailCount(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
-  const code = await latestCode(email);
+  const code = await codeAfter(email, before);
   const wrong = code === "000000" ? "111111" : "000000";
 
   await enterCode(page, wrong);
@@ -63,6 +64,11 @@ test("session revoked on another device redirects once to sign-in", async ({ pag
   await expect(page.getByRole("status")).toContainText("You were signed out");
   await page.waitForTimeout(1500);
   expect(visits).toHaveLength(1);
+
+  // Back to a member page is gated again: the browser is sent to sign-in with that page to return to, not left on a spinner.
+  await page.goBack();
+  await expect(page).toHaveURL(/[/]sign-in[?]next=%2Fsettings/);
+  await expect(page.getByRole("heading", { name: "Sign in to Skiller" })).toBeVisible();
   await deviceB.close();
 });
 

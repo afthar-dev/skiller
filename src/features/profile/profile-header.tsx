@@ -53,7 +53,7 @@ export function ProfileHeader({ profile, actions }: { profile: HeaderProfile; ac
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {links.map((l) => (
               <li key={l.href}>
-                <a href={l.href} rel="noopener noreferrer nofollow ugc" target="_blank" className={`${link} text-primary`}>
+                <a href={l.href} rel="noopener noreferrer nofollow ugc" target="_blank" className={`${link} text-link`}>
                   {l.label}
                 </a>
               </li>

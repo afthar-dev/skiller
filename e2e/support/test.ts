@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { test as base, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { latestCode, uniqueEmail } from "./mail";
+import { codeAfter, mailCount, uniqueEmail } from "./mail";
 
-export { expect, latestCode, uniqueEmail };
+export { codeAfter, expect, mailCount, uniqueEmail };
 
 /**
  * The API trusts one proxy hop, so a made-up X-Forwarded-For gives every browser context its own client address.
@@ -34,9 +34,10 @@ export async function enterCode(page: Page, code: string) {
 export async function signIn(page: Page, email: string, next?: string) {
   await page.goto(next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in");
   await page.getByLabel("Email address").fill(email);
+  const before = await mailCount(email);
   await page.getByRole("button", { name: "Email me a code" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-  await enterCode(page, await latestCode(email));
+  await enterCode(page, await codeAfter(email, before));
 }
 
 /** Completes onboarding with a fresh handle and returns it. */

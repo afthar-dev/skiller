@@ -31,7 +31,7 @@ export function RelationList({ kind }: { kind: RelationKind }) {
   return (
     <div className="flex flex-col gap-3">
       {message && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-error">
           {message}
         </p>
       )}

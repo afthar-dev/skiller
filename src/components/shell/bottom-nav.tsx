@@ -38,7 +38,7 @@ export function BottomNav() {
                     active ? "opacity-100" : "opacity-0",
                   )}
                 />
-                <item.icon className={cn("size-5", active && "text-primary")} aria-hidden />
+                <item.icon className={cn("size-5", active && "text-link")} aria-hidden />
                 <span className="max-w-full truncate">{item.label}</span>
               </Link>
             </li>

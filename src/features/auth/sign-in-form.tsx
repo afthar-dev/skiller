@@ -64,7 +64,7 @@ export function SignInForm({ next, initialEmail = "" }: { next?: string | null; 
           )}
         />
         {formError && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-error">
             {formError}
           </p>
         )}

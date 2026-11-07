@@ -106,7 +106,7 @@ function SaveBar({ saving, saved, error }: { saving: boolean; saved: boolean; er
   return (
     <div className="flex flex-col gap-2">
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-error">
           {error}
         </p>
       )}
@@ -188,20 +188,20 @@ function ListEditor({ section, profile }: { section: ListSection; profile: Publi
                   </p>
                 )}
                 {message && (
-                  <p id={`${id}-error`} className="text-sm text-destructive">
+                  <p id={`${id}-error`} className="text-sm text-error">
                     {message}
                   </p>
                 )}
               </div>
             );
           })}
-          <Button type="button" variant="ghost" className="h-11 self-start text-destructive" onClick={() => remove(index)}>
+          <Button type="button" variant="ghost" className="h-11 self-start text-error" onClick={() => remove(index)}>
             <Trash2 aria-hidden /> Remove {config.noun} {index + 1}
           </Button>
         </fieldset>
       ))}
       {typeof form.formState.errors.items?.message === "string" && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-error">
           {form.formState.errors.items.message}
         </p>
       )}
@@ -282,7 +282,7 @@ function SkillsEditor({ profile }: { profile: PublicProfile }) {
           </Button>
         </div>
         {problem && (
-          <p id="skill-draft-error" className="text-sm text-destructive">
+          <p id="skill-draft-error" className="text-sm text-error">
             {problem}
           </p>
         )}

@@ -57,7 +57,7 @@ export function SessionsList() {
   return (
     <div className="flex flex-col gap-4">
       {message && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-error">
           {message}
         </p>
       )}

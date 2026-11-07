@@ -12,18 +12,25 @@ async function mailTo(email: string): Promise<SentMail[]> {
   return (await res.json()) as SentMail[];
 }
 
+/** How many mails `email` has received so far. Take it just before the step that makes the app send a code. */
+export async function mailCount(email: string): Promise<number> {
+  return (await mailTo(email)).length;
+}
+
 /**
- * The 6-digit code in the newest mail to `email`, waiting for it to arrive (the API queues mail for its worker).
- * Pass `previous` to wait for a newer code than one already used, e.g. a step-up code after sign-in.
+ * The 6-digit code in the first mail to `email` beyond the `count` that were there before the step that triggers it
+ * (see mailCount), waiting for it to arrive: the API queues mail for its worker. Counting, not comparing codes, is what keeps
+ * a late mail from being confused with the previous one, whose code is already used.
  */
-export async function latestCode(email: string, previous?: string): Promise<string> {
+export async function codeAfter(email: string, count: number): Promise<string> {
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
     const list = await mailTo(email);
-    const last = list[list.length - 1];
-    const code = last && /\b(\d{6})\b/.exec(last.text)?.[1];
-    if (code && code !== previous) return code;
+    if (list.length > count) {
+      const code = /\b(\d{6})\b/.exec(list[count].text)?.[1];
+      if (code) return code;
+    }
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error(`No sign-in code arrived for ${email}`);
+  throw new Error(`No sign-in code arrived for ${email} after mail ${count}`);
 }

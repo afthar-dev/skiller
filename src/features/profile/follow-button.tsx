@@ -79,7 +79,7 @@ export function FollowButton({ handle }: { handle: string }) {
         {following ? "Following" : "Follow"}
       </Button>
       {message && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-error">
           {message}
         </p>
       )}

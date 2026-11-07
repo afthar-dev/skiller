@@ -94,7 +94,7 @@ export function CodeForm({ email, challengeId, onVerified, onChallenge, onBack }
       <div className="min-h-5" aria-live="polite">
         {busy && <p className="text-center text-sm text-muted-foreground">Checking your code</p>}
         {error && (
-          <p id="code-error" role="alert" className="text-center text-sm text-destructive">
+          <p id="code-error" role="alert" className="text-center text-sm text-error">
             {error}
           </p>
         )}
