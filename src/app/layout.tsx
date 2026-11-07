@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { env } from "@/lib/env";
+import { Providers } from "./providers";
 import "./globals.css";
 
 const cabinet = localFont({
@@ -17,8 +19,15 @@ const satoshi = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Skiller",
-  description: "Skiller",
+  metadataBase: new URL(env.siteUrl),
+  title: { default: "Skiller", template: "%s | Skiller" },
+  description: "Learn skills, sell what you know and build a professional profile, all in one place.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -27,8 +36,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${cabinet.variable} ${satoshi.variable} h-full`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" suppressHydrationWarning className={`${cabinet.variable} ${satoshi.variable} h-full`}>
+      <body className="min-h-full flex flex-col">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

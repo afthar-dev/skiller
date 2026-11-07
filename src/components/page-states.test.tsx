@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api";
 import { Empty, ErrorState, Loading, NoAccess } from "./page-states";
 
 describe("page states", () => {
@@ -19,6 +20,11 @@ describe("page states", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/something went wrong/i);
     expect(screen.getByRole("alert")).not.toHaveTextContent("boom");
     expect(screen.getByRole("alert")).toHaveTextContent("req_123");
+  });
+
+  it("ErrorState uses the friendly message for known api errors", () => {
+    render(<ErrorState error={new ApiError({ status: 429, code: "RATE_LIMITED", message: "raw" })} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/too many attempts/i);
   });
 
   it("ErrorState Retry button calls onRetry", async () => {

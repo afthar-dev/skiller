@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { friendlyMessage } from "@/lib/api";
 
 export function Loading({ label = "Loading" }: { label?: string }) {
   return (
@@ -30,11 +31,12 @@ function requestIdOf(error: unknown): string | undefined {
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const requestId = requestIdOf(error);
+  const message = friendlyMessage(error);
   return (
     <div role="alert" className="flex flex-col items-center gap-2 p-10 text-center">
       <h2 className="font-display text-lg font-bold">Something went wrong</h2>
-      <p className="text-sm text-muted-foreground">Please try again in a moment.</p>
-      {requestId && <p className="text-xs text-muted-foreground">Reference: {requestId}</p>}
+      <p className="text-sm text-muted-foreground">{message}</p>
+      {requestId && !message.includes(requestId) && <p className="text-xs text-muted-foreground">Reference: {requestId}</p>}
       {onRetry && (
         <Button className="mt-2" variant="outline" onClick={onRetry}>
           Retry

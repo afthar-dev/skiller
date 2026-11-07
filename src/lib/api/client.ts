@@ -26,6 +26,9 @@ function withToken(base: Request, token: string | null): Request {
   return req;
 }
 
+// A 401 from these means "wrong code", not "session expired": never refresh for them.
+const NO_REFRESH_PATHS = ["/v1/auth/otp/request", "/v1/auth/otp/verify", "/v1/auth/refresh"];
+
 const retry = (req: Request) => globalThis.fetch(req);
 
 const middleware: Middleware = {
@@ -46,7 +49,7 @@ const middleware: Middleware = {
     const original = pristine.get(request);
     if (!original) return response;
 
-    if (response.status === 401) {
+    if (response.status === 401 && !NO_REFRESH_PATHS.some((p) => new URL(request.url).pathname.endsWith(p))) {
       const sent = request.headers.get("Authorization")?.replace(/^Bearer /, "") ?? null;
       const current = getAccessToken();
       // Another request may already have refreshed the token while this one was in flight.

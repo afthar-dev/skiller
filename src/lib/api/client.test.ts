@@ -56,6 +56,16 @@ describe("api client", () => {
     expect(calls.filter((c) => c.url.endsWith("/v1/me"))).toHaveLength(10);
   });
 
+  it("does not refresh or sign out when a sign-in code is wrong (401 on otp verify)", async () => {
+    const lost = vi.fn();
+    onSessionLost(lost);
+    route(() => err("OTP_INVALID", 401));
+    const res = await post("/v1/auth/otp/verify", { challengeId: "c", code: "000000" });
+    expect(res.response.status).toBe(401);
+    expect(calls.filter(isRefresh)).toHaveLength(0);
+    expect(lost).not.toHaveBeenCalled();
+  });
+
   it("sends credentials: include", async () => {
     route(() => json(200, {}));
     await get("/v1/me");
