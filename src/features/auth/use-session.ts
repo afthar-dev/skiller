@@ -16,7 +16,8 @@ export type Session = {
   /** True from the moment the member chooses to sign out until the app has left the page they were on. */
   signingOut: boolean;
   can(permission: string): boolean;
-  signOut(): Promise<void>;
+  /** Ends the session on the server, then here. Resolves false (and tells the member) when the server could not be reached, leaving them signed in. */
+  signOut(): Promise<boolean>;
   /** Re-reads `GET /v1/me` with the current access token (used right after sign-in and profile edits). */
   reload(): Promise<void>;
   /** Retries the whole restore (refresh, then `/v1/me`). */

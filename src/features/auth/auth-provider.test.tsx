@@ -3,9 +3,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const replace = vi.fn();
+let path = "/learning";
+const toastError = vi.fn();
+vi.mock("sonner", () => ({ toast: { error: (...a: unknown[]) => toastError(...a) } }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push: vi.fn() }),
-  usePathname: () => "/learning",
+  usePathname: () => path,
   useSearchParams: () => new URLSearchParams("tab=a"),
 }));
 
@@ -44,6 +47,9 @@ function Probe() {
   return (
     <div>
       <span data-testid="status">{s.status}</span>
+      <span data-testid="flags">
+        {String(s.sessionLost)}/{String(s.signingOut)}
+      </span>
       <span data-testid="name">{s.me?.profile.displayName ?? "-"}</span>
       <span data-testid="can">
         {String(s.can("admin.users.read"))}/{String(s.can("nope"))}
@@ -53,14 +59,23 @@ function Probe() {
   );
 }
 
-const mount = () =>
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <AuthProvider>
-        <Probe />
-      </AuthProvider>
-    </QueryClientProvider>,
-  );
+const tree = (client: QueryClient) => (
+  <QueryClientProvider client={client}>
+    <AuthProvider>
+      <Probe />
+    </AuthProvider>
+  </QueryClientProvider>
+);
+const mount = () => {
+  const client = new QueryClient();
+  const view = render(tree(client));
+  return {
+    goTo: (to: string) => {
+      path = to;
+      view.rerender(tree(client));
+    },
+  };
+};
 
 const status = () => screen.getByTestId("status");
 
@@ -69,6 +84,8 @@ beforeEach(() => {
   refresh.mockReset();
   get.mockReset();
   post.mockReset();
+  toastError.mockReset();
+  path = "/learning";
   lostCb = null;
 });
 
@@ -151,5 +168,65 @@ describe("AuthProvider", () => {
     act(() => screen.getByText("out").click());
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed logout is tried once more, then the member stays signed in and is told", async () => {
+    refresh.mockResolvedValue("tok");
+    get.mockResolvedValue({ data: me, response: { status: 200 } });
+    // SessionService answers 503 "please retry" when it cannot mark the session revoked.
+    post.mockResolvedValue({ error: { error: { code: "SERVICE_UNAVAILABLE", message: "x" } }, response: { status: 503 } });
+    const channelMessage = vi.fn();
+    const other = new BroadcastChannel("skiller-auth");
+    other.onmessage = (e) => channelMessage(e.data);
+    mount();
+    await waitFor(() => expect(status()).toHaveTextContent("signedIn"));
+    act(() => screen.getByText("out").click());
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/could not sign you out/i)));
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(status()).toHaveTextContent("signedIn");
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId("flags")).toHaveTextContent("false/false");
+    expect(channelMessage).not.toHaveBeenCalled();
+    other.close();
+  });
+
+  it("a logout that fails once (network) and then works signs the member out", async () => {
+    refresh.mockResolvedValue("tok");
+    get.mockResolvedValue({ data: me, response: { status: 200 } });
+    post.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue({ response: { status: 204 } });
+    mount();
+    await waitFor(() => expect(status()).toHaveTextContent("signedIn"));
+    act(() => screen.getByText("out").click());
+    await waitFor(() => expect(status()).toHaveTextContent("signedOut"));
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(replace).toHaveBeenCalledWith("/");
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("the lost-session flag ends once the app has left the page, so Back is gated normally", async () => {
+    refresh.mockResolvedValue("tok");
+    get.mockResolvedValue({ data: me, response: { status: 200 } });
+    const { goTo } = mount();
+    await waitFor(() => expect(status()).toHaveTextContent("signedIn"));
+    act(() => lostCb?.());
+    await waitFor(() => expect(screen.getByTestId("flags")).toHaveTextContent("true/false"));
+    goTo("/sign-in");
+    await waitFor(() => expect(screen.getByTestId("flags")).toHaveTextContent("false/false"));
+    goTo("/learning"); // Back to the page the session was lost on
+    expect(screen.getByTestId("flags")).toHaveTextContent("false/false");
+  });
+
+  it("the signing-out flag also ends after leaving the page", async () => {
+    refresh.mockResolvedValue("tok");
+    get.mockResolvedValue({ data: me, response: { status: 200 } });
+    post.mockResolvedValue({ response: { status: 204 } });
+    const { goTo } = mount();
+    await waitFor(() => expect(status()).toHaveTextContent("signedIn"));
+    act(() => screen.getByText("out").click());
+    await waitFor(() => expect(screen.getByTestId("flags")).toHaveTextContent("false/true"));
+    goTo("/");
+    await waitFor(() => expect(screen.getByTestId("flags")).toHaveTextContent("false/false"));
+    goTo("/learning");
+    expect(screen.getByTestId("flags")).toHaveTextContent("false/false");
   });
 });

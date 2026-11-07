@@ -2,11 +2,22 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, api, onSessionLost, refreshSession, setAccessToken, unwrap } from "@/lib/api";
 import { SessionContext, type Me, type Session } from "./use-session";
 
 const CHANNEL = "skiller-auth";
+
+/** True when the server ended (or had already ended) the session. */
+async function tryLogout(): Promise<boolean> {
+  try {
+    const { response } = await api.POST("/v1/auth/logout");
+    return (response.status >= 200 && response.status < 300) || response.status === 401;
+  } catch {
+    return false;
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -16,10 +27,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Session["status"]>("loading");
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [sessionLost, setSessionLost] = useState(false);
-  // The page the member signed out from. They are "signing out" only while still on it; once the app moves on, the gate applies again.
+  // The page a session was lost on, and the page the member signed out from. Each means "the app is already on its way elsewhere" only
+  // while the app is still on that page: once it has moved on (and when Back returns to it) the sign-in gate applies again.
+  const [lostFrom, setLostFrom] = useState<string | null>(null);
   const [signedOutFrom, setSignedOutFrom] = useState<string | null>(null);
+  const sessionLost = lostFrom !== null && lostFrom === pathname;
   const signingOut = signedOutFrom !== null && signedOutFrom === pathname;
+  // Adjusting state while rendering (not in an effect): the first render on a new page ends both.
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    if (lostFrom !== null) setLostFrom(null);
+    if (signedOutFrom !== null) setSignedOutFrom(null);
+  }
 
   const statusRef = useRef(status);
   const pathRef = useRef(pathname);
@@ -47,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSignedOutFrom(null);
       setMe(data);
       setError(null);
-      setSessionLost(false);
+      setLostFrom(null);
       setStatus("signedIn");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
@@ -68,8 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.clear();
       if (!lost || redirected.current) return;
       redirected.current = true;
-      setSessionLost(true);
       const here = pathRef.current ?? "/";
+      setLostFrom(here);
       if (here.startsWith("/sign-in")) return;
       const next = encodeURIComponent(here + (typeof window === "undefined" ? "" : window.location.search));
       router.replace(`/sign-in?next=${next}&reason=signed-out`);
@@ -108,16 +128,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     // From here on this is a deliberate sign-out, not a lost session: even if the server already ended the session
     // (the member just revoked this device) the failed calls below must not send them to sign-in with a notice.
+    const wasRedirected = redirected.current;
     redirected.current = true;
     setSignedOutFrom(pathRef.current ?? "/"); // tells RequireAuth not to send the member to sign-in on the way out
-    try {
-      await api.POST("/v1/auth/logout");
-    } catch {
-      // The local session ends even if the server could not be reached.
+    // Only the server can clear the httpOnly refresh cookie, so the member is signed out only once it has said so (204) or said the
+    // session is already gone (401). Anything else, after one more try, leaves them signed in and says so: looking signed out while the
+    // 30-day cookie lives would hand the next person at this computer the account.
+    const ended = (await tryLogout()) || (await tryLogout());
+    if (!ended) {
+      redirected.current = wasRedirected;
+      setSignedOutFrom(null);
+      toast.error("We could not sign you out. Check your connection and try again.");
+      return false;
     }
     endSession(false);
     channel.current?.postMessage("signed-out");
     router.replace("/");
+    return true;
   }, [endSession, router]);
 
   const value = useMemo<Session>(
