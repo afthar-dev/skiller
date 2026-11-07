@@ -14,13 +14,12 @@ export function Logo({
   const dim = DIMS[size];
   return (
     <div className={cn("flex items-center gap-2", className)} data-testid="brand-logo">
+      {/* The S is generated content: it is a picture, not text, so it never joins the link's visible label. */}
       <div
-        style={{ width: dim, height: dim }}
-        className="relative grid place-items-center rounded-[8px] bg-primary text-primary-foreground"
+        aria-hidden
+        style={{ width: dim, height: dim, fontSize: dim * 0.55, lineHeight: 1 }}
+        className="relative grid place-items-center rounded-[8px] bg-primary font-display font-black text-primary-foreground before:content-['S']"
       >
-        <span className="font-display font-black" style={{ fontSize: dim * 0.55, lineHeight: 1 }}>
-          S
-        </span>
         <span className="absolute -right-1 -bottom-1 h-2 w-2 rounded-full bg-foreground" />
       </div>
       {withWord && (

@@ -33,9 +33,11 @@ export function UserMenu() {
         className="rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
       >
         <Avatar>
-          <AvatarFallback className="bg-foreground text-xs font-bold text-background">
-            {initials(me.profile.displayName)}
-          </AvatarFallback>
+          {/* Initials are generated content, so the button's visible label stays empty and its aria-label is the whole name. */}
+          <AvatarFallback
+            data-initials={initials(me.profile.displayName)}
+            className="bg-foreground text-xs font-bold text-background before:content-[attr(data-initials)]"
+          />
         </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52">
