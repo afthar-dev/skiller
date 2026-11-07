@@ -4,6 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useSession } from "@/features/auth";
 import type { Me } from "@/features/auth";
 import { api, unwrap } from "@/lib/api";
+import { refreshPublicProfile } from "./refresh-profile";
 import type { OwnProfile, ProfilePatch, ProfileSection, PublicProfile, SectionBody } from "./types";
 
 export const profileKeys = {
@@ -32,12 +33,22 @@ export function useProfile(handle: string | undefined, enabled = true) {
 }
 
 
+/** The server caches public profiles for a minute; an edit expires the copy so the owner's next look at their page shows it. Best effort: the save already worked. */
+async function expirePublicCopy(handle: string): Promise<void> {
+  try {
+    await refreshPublicProfile(handle);
+  } catch {
+    // The page catches up when the cache window ends.
+  }
+}
+
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
   const { reload } = useSession();
   return useMutation({
     mutationFn: async (body: ProfilePatch) => unwrap(await api.PATCH("/v1/me/profile", { body })) as OwnProfile,
     onSuccess: async (profile) => {
+      await expirePublicCopy(profile.handle);
       await queryClient.invalidateQueries({ queryKey: ["profile", profile.handle.toLowerCase()] });
       await queryClient.invalidateQueries({ queryKey: profileKeys.me });
       await reload();
@@ -63,7 +74,10 @@ export function useReplaceSection<S extends ProfileSection>(section: S) {
       }
     },
     onSuccess: async () => {
-      if (me) await queryClient.invalidateQueries({ queryKey: profileKeys.profile(me.profile.handle) });
+      if (me) {
+        await expirePublicCopy(me.profile.handle);
+        await queryClient.invalidateQueries({ queryKey: profileKeys.profile(me.profile.handle) });
+      }
     },
   });
 }

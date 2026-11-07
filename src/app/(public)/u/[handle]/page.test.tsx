@@ -55,7 +55,7 @@ describe("profile page", () => {
     publicFetch.mockResolvedValue(null);
     await expect(ProfilePage(props("nobody"))).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
-    expect(publicFetch).toHaveBeenCalledWith("/v1/profiles/nobody");
+    expect(publicFetch).toHaveBeenCalledWith("/v1/profiles/nobody", { next: { tags: ["profile:nobody"] } });
   });
 
   it("renders the public sections", async () => {
