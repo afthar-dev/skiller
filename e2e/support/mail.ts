@@ -23,7 +23,9 @@ export async function mailCount(email: string): Promise<number> {
  * a late mail from being confused with the previous one, whose code is already used.
  */
 export async function codeAfter(email: string, count: number): Promise<string> {
-  const deadline = Date.now() + 20_000;
+  // The API's mail worker sends one mail at a time and is cold right after the stack starts, so under four parallel browsers a code can take
+  // well over ten seconds. 40 s still ends before the 60 s test timeout.
+  const deadline = Date.now() + 40_000;
   while (Date.now() < deadline) {
     const list = await mailTo(email);
     if (list.length > count) {
