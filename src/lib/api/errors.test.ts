@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { ApiError, fieldErrors, friendlyMessage, unwrap } from "./errors";
+
+const apiError = (code: string, details: unknown = null, status = 400) =>
+  new ApiError({ status, code, message: "raw server text", details, requestId: "req_9" });
+
+describe("errors", () => {
+  it("maps VALIDATION_FAILED details.fields to field errors", () => {
+    const e = apiError("VALIDATION_FAILED", { fields: { email: ["Invalid email", "Other"], name: ["Required"] } });
+    expect(fieldErrors(e)).toEqual({ email: "Invalid email", name: "Required" });
+  });
+
+  it("returns no field errors for other errors", () => {
+    expect(fieldErrors(apiError("NOT_FOUND"))).toEqual({});
+    expect(fieldErrors(new Error("x"))).toEqual({});
+  });
+
+  it("falls back to a generic message containing requestId for an unknown code", () => {
+    const msg = friendlyMessage(apiError("SOMETHING_NEW", null, 500));
+    expect(msg).toMatch(/something went wrong/i);
+    expect(msg).toContain("req_9");
+    expect(msg).not.toContain("raw server text");
+  });
+
+  it("gives a specific message for a known code", () => {
+    expect(friendlyMessage(apiError("RATE_LIMITED", null, 429))).toMatch(/too many/i);
+  });
+
+  it("gives a network message for non-API errors", () => {
+    expect(friendlyMessage(new TypeError("Failed to fetch"))).toMatch(/connection|network/i);
+  });
+
+  it("unwrap returns data and throws ApiError on error", () => {
+    expect(unwrap({ data: { a: 1 }, response: new Response() })).toEqual({ a: 1 });
+    const body = { error: { code: "NOT_FOUND", message: "m", details: { x: 1 } }, requestId: "r1" };
+    try {
+      unwrap({ error: body, response: new Response(null, { status: 404 }) });
+      expect.unreachable();
+    } catch (e) {
+      expect(e).toBeInstanceOf(ApiError);
+      expect(e).toMatchObject({ status: 404, code: "NOT_FOUND", details: { x: 1 }, requestId: "r1" });
+    }
+  });
+});
