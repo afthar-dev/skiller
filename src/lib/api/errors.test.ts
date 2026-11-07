@@ -30,6 +30,31 @@ describe("errors", () => {
     expect(friendlyMessage(new TypeError("Failed to fetch"))).toMatch(/connection|network/i);
   });
 
+  it("tells an expired or locked code from a wrong one: the next step is a new code", () => {
+    expect(friendlyMessage(apiError("OTP_EXPIRED"))).toMatch(/expired.*new code/i);
+    expect(friendlyMessage(apiError("OTP_LOCKED", null, 429))).toMatch(/new code/i);
+    expect(friendlyMessage(apiError("OTP_INVALID"))).toMatch(/not correct/i);
+  });
+
+  it("says how long to wait when the server says so", () => {
+    expect(friendlyMessage(apiError("RATE_LIMITED", { retryAfterSec: 840 }, 429))).toMatch(/14 minutes/);
+    expect(friendlyMessage(apiError("RATE_LIMITED", { retryAfterSec: 45 }, 429))).toMatch(/45 seconds/);
+    expect(friendlyMessage(apiError("RATE_LIMITED", { retryAfterSec: 1 }, 429))).toContain("in 1 second.");
+    expect(friendlyMessage(apiError("RATE_LIMITED", null, 429))).toMatch(/wait a moment/i);
+  });
+
+  it("unwrap throws on a failed request whose body is empty (a gateway 502) instead of returning undefined", () => {
+    for (const status of [400, 502, 503]) {
+      expect(() => unwrap({ error: undefined, response: { status } as Response })).toThrow(ApiError);
+    }
+    try {
+      unwrap({ error: undefined, response: { status: 502 } as Response });
+    } catch (e) {
+      expect(e).toMatchObject({ status: 502, code: "UNKNOWN" });
+    }
+    expect(unwrap({ data: undefined, response: { status: 204 } as Response })).toBeUndefined();
+  });
+
   it("unwrap returns data and throws ApiError on error", () => {
     expect(unwrap({ data: { a: 1 }, response: new Response() })).toEqual({ a: 1 });
     const body = { error: { code: "NOT_FOUND", message: "m", details: { x: 1 } }, requestId: "r1" };

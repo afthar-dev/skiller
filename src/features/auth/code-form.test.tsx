@@ -51,6 +51,22 @@ describe("CodeForm", () => {
     expect(onVerified).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [400, "OTP_EXPIRED", /expired/i],
+    [429, "OTP_LOCKED", /too many wrong codes/i],
+  ])("a dead code (%s %s) says to request a new one and lets Resend work at once", async (status, code, text) => {
+    post.mockResolvedValue(fail(status, code));
+    setup();
+    expect(screen.getByRole("button", { name: /resend/i })).toBeDisabled();
+    const input = screen.getByLabelText(/6.digit code/i);
+    await userEvent.click(input);
+    await userEvent.paste("123456");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(text);
+    expect(alert).toHaveTextContent(/new code/i);
+    expect(screen.getByRole("button", { name: "Resend code" })).toBeEnabled();
+  });
+
   it("disables Resend for 30 seconds, then a rate limit shows the friendly message", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     post.mockResolvedValue(fail(429, "RATE_LIMITED"));

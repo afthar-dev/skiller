@@ -47,11 +47,26 @@ export async function readApiError(response: Response): Promise<ApiError> {
   return apiErrorFrom(response.status, body);
 }
 
+/**
+ * The data of a successful call; throws ApiError for any failed one. The status decides, not the body: a gateway's 502 or 503 with an
+ * empty body comes back with no `error`, and must not look like a call that worked.
+ */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
-  if (result.error !== undefined && result.error !== null) {
-    throw apiErrorFrom(result.response.status, result.error);
+  if ((result.response?.status ?? 0) >= 400 || (result.error !== undefined && result.error !== null)) {
+    throw apiErrorFrom(result.response?.status ?? 0, result.error);
   }
   return result.data as T;
+}
+
+/** A sign-in or step-up code that can never work any more (expired, or too many wrong tries): only a new code helps. */
+export function isDeadCode(error: unknown): boolean {
+  return error instanceof ApiError && (error.code === "OTP_EXPIRED" || error.code === "OTP_LOCKED");
+}
+
+function waitText(seconds: number): string {
+  if (seconds < 60) return `${seconds} second${seconds === 1 ? "" : "s"}`;
+  const minutes = Math.ceil(seconds / 60);
+  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
 }
 
 const MESSAGES: Record<string, string> = {
@@ -64,12 +79,18 @@ const MESSAGES: Record<string, string> = {
   AUTH_TOKEN_INVALID: "That link is invalid or has expired.",
   AUTH_ACCOUNT_SUSPENDED: "This account is suspended.",
   OTP_INVALID: "That code is not correct. Please try again.",
+  OTP_EXPIRED: "That code has expired. Request a new code to continue.",
+  OTP_LOCKED: "Too many wrong codes. Request a new code to continue.",
   STEP_UP_REQUIRED: "Please verify your email code to continue.",
   SERVICE_UNAVAILABLE: "The service is temporarily unavailable. Please try again shortly.",
 };
 
 export function friendlyMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    const wait = (error.details as { retryAfterSec?: unknown } | null)?.retryAfterSec;
+    if (error.code === "RATE_LIMITED" && typeof wait === "number" && wait > 0) {
+      return `Too many attempts. Please try again in ${waitText(Math.ceil(wait))}.`;
+    }
     const known = MESSAGES[error.code];
     if (known) return known;
     return error.requestId

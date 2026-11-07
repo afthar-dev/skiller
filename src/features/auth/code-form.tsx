@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { api, friendlyMessage, unwrap } from "@/lib/api";
+import { api, friendlyMessage, isDeadCode, unwrap } from "@/lib/api";
 import { CodeInput } from "./code-input";
 
 const RESEND_SECONDS = 30;
@@ -50,6 +50,8 @@ export function CodeForm({ email, challengeId, onVerified, onChallenge, onBack }
       await onVerified(result);
     } catch (e) {
       setError(friendlyMessage(e));
+      // An expired or locked code cannot be retried: let the member ask for a new one now instead of waiting out the cooldown.
+      if (isDeadCode(e)) setSecondsLeft(0);
       resetBoxes();
     } finally {
       submitting.current = false;

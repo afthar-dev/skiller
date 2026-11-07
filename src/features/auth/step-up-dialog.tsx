@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { api, friendlyMessage, setStepUpHandler, unwrap } from "@/lib/api";
+import { api, friendlyMessage, isDeadCode, setStepUpHandler, unwrap } from "@/lib/api";
 import { CodeInput } from "./code-input";
 
 type State = { open: boolean; loading: boolean; challengeId: string | null; error: string | null };
@@ -92,7 +92,9 @@ export function StepUpDialog() {
       // A wrong code is a 400 here; never treat it as a lost session.
       setError(friendlyMessage(e));
       setValue("");
-      inputRef.current?.focus();
+      // An expired or locked code cannot be retried: drop the challenge so "Send code again" appears.
+      if (isDeadCode(e)) set({ ...state, challengeId: null });
+      else inputRef.current?.focus();
     } finally {
       setBusy(false);
     }
@@ -100,15 +102,23 @@ export function StepUpDialog() {
 
   const shownError = error ?? s.error;
 
+  function cancel() {
+    setValue("");
+    setError(null);
+    finish(false);
+  }
+
+  function sendAgain() {
+    setValue("");
+    setError(null);
+    void fetchChallenge();
+  }
+
   return (
     <Dialog
       open={s.open}
       onOpenChange={(open) => {
-        if (!open) {
-          setValue("");
-          setError(null);
-          finish(false);
-        }
+        if (!open) cancel();
       }}
     >
       <DialogContent>
@@ -143,11 +153,11 @@ export function StepUpDialog() {
         )}
         <DialogFooter>
           {!s.loading && !s.challengeId && (
-            <Button type="button" onClick={() => void fetchChallenge()}>
+            <Button type="button" onClick={sendAgain}>
               Send code again
             </Button>
           )}
-          <Button type="button" variant="outline" onClick={() => finish(false)}>
+          <Button type="button" variant="outline" onClick={cancel}>
             Cancel
           </Button>
         </DialogFooter>
