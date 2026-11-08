@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PeopleList, getPublicProfile } from "@/features/profile";
+import { PeopleList } from "@/features/profile";
+import { getPublicProfile } from "@/features/profile/server";
 
 type Props = { params: Promise<{ handle: string }> };
 

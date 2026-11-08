@@ -115,6 +115,9 @@ export default function LandingPage() {
                 Start with your email <ArrowRight aria-hidden />
               </Link>
             </Button>
+            <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
+              <Link href="/courses">Browse courses</Link>
+            </Button>
             <Button asChild size="lg" variant="ghost" className="h-12 px-6 text-base">
               <a href="#how">See how it works</a>
             </Button>
@@ -144,7 +147,7 @@ export default function LandingPage() {
             ))}
           </div>
           <p className="mt-6 text-sm text-muted-foreground">
-            Profiles are live now. Courses, reels and gigs are rolling out next.
+            Profiles and courses are live now. <Link href="/courses" className="rounded-sm text-link underline underline-offset-4">Browse the catalog</Link>. Reels and gigs are rolling out next.
           </p>
         </div>
       </section>

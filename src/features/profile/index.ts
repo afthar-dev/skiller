@@ -1,4 +1,3 @@
-export { getPublicProfile } from "./server";
 export { ProfileHeader } from "./profile-header";
 export { ProfileSections } from "./profile-sections";
 export { ProfileActions } from "./profile-actions";

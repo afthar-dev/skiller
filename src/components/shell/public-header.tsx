@@ -21,6 +21,9 @@ export function PublicHeader() {
           <Logo />
         </Link>
         <div className="flex items-center gap-1 sm:gap-2">
+          <Button asChild variant="ghost">
+            <Link href="/courses">Courses</Link>
+          </Button>
           <ThemeToggle />
           {signedIn ? (
             <Button asChild>

@@ -22,10 +22,10 @@ describe("navItems", () => {
   it("lists the five decided items in order", () => {
     expect(labels(base)).toEqual(["Home", "Courses", "Reels", "Messages", "Profile"]);
   });
-  it("sends not-yet-built sections to /soon and Profile to the member's page", () => {
+  it("sends Courses to the catalog, not-yet-built sections to /soon and Profile to the member's page", () => {
     const byLabel = Object.fromEntries(navItems(base).map((i) => [i.label, i.href]));
     expect(byLabel.Home).toBe("/home");
-    expect(byLabel.Courses).toMatch(/^\/soon/);
+    expect(byLabel.Courses).toBe("/courses");
     expect(byLabel.Reels).toMatch(/^\/soon/);
     expect(byLabel.Messages).toMatch(/^\/soon/);
     expect(byLabel.Profile).toBe("/u/ada");
@@ -56,5 +56,10 @@ describe("isActive", () => {
   });
   it("never marks /soon targets as current", () => {
     expect(isActive("/soon?feature=courses", "/soon")).toBe(false);
+  });
+  it("marks Courses current on the catalog, a course and a category", () => {
+    expect(isActive("/courses", "/courses")).toBe(true);
+    expect(isActive("/courses", "/courses/intro")).toBe(true);
+    expect(isActive("/courses", "/courses/category/design")).toBe(true);
   });
 });

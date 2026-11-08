@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ProfileActions, ProfileHeader, ProfileSections, getPublicProfile } from "@/features/profile";
+import { ProfileActions, ProfileHeader, ProfileSections } from "@/features/profile";
+import { getPublicProfile } from "@/features/profile/server";
 import type { PublicProfile } from "@/features/profile";
 import { env } from "@/lib/env";
 

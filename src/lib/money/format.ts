@@ -16,3 +16,10 @@ export function formatPaise(paise: string, opts: { free?: boolean } = {}): strin
   const fraction = rest === 0 ? "" : `.${String(rest).padStart(2, "0")}`;
   return `₹${grouped}${fraction}`;
 }
+
+/** Paise as a plain rupee decimal with two places ("49950" -> "499.50"), for machine-readable data such as schema.org offers. */
+export function paiseToRupeeDecimal(paise: string): string {
+  if (!/^\d+$/.test(paise)) throw new Error(`Not an amount in paise: ${JSON.stringify(paise)}`);
+  const padded = paise.padStart(3, "0");
+  return `${padded.slice(0, -2).replace(/^0+(?=\d)/, "")}.${padded.slice(-2)}`;
+}

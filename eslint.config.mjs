@@ -7,14 +7,15 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     // A feature may be imported only through its index.ts: `@/features/<name>`.
-    // Inside a feature, use relative imports.
+    // Inside a feature, use relative imports. The one exception is `@/features/<name>/server`: server-only reads (they import
+    // `server-only`), which would break any client component if they were re-exported from index.ts.
     rules: {
       "no-restricted-imports": [
         "error",
         {
           patterns: [
             {
-              group: ["@/features/*/*"],
+              group: ["@/features/*/*", "!@/features/*/server"],
               message: "Import a feature only through its index.ts (@/features/<name>).",
             },
           ],

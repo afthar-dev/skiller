@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPaise } from "./format";
+import { formatPaise, paiseToRupeeDecimal } from "./format";
 
 describe("formatPaise", () => {
   it("shows whole rupees without decimals", () => {
@@ -23,5 +23,18 @@ describe("formatPaise", () => {
     expect(() => formatPaise("-5")).toThrow();
     expect(() => formatPaise("")).toThrow();
     expect(() => formatPaise("1e3")).toThrow();
+  });
+});
+
+describe("paiseToRupeeDecimal", () => {
+  it("gives a plain decimal with two places", () => {
+    expect(paiseToRupeeDecimal("49950")).toBe("499.50");
+    expect(paiseToRupeeDecimal("49900")).toBe("499.00");
+    expect(paiseToRupeeDecimal("5")).toBe("0.05");
+    expect(paiseToRupeeDecimal("0")).toBe("0.00");
+    expect(paiseToRupeeDecimal("123456789012345678901")).toBe("1234567890123456789.01");
+  });
+  it("rejects anything that is not paise", () => {
+    expect(() => paiseToRupeeDecimal("1.5")).toThrow();
   });
 });
