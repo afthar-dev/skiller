@@ -7420,6 +7420,42 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The order is paid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        orderId: string;
+                        /** @enum {string} */
+                        status: "CREATED" | "PAID" | "FAILED" | "EXPIRED" | "REFUNDED" | "PARTIALLY_REFUNDED";
+                        /**
+                         * @description Set when the payment is booked but the seller refused to deliver; a refund follows.
+                         * @enum {string}
+                         */
+                        fulfilment?: "FAILED";
+                    };
+                };
+            };
+            /** @description The payment is not captured yet; verify again shortly. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        orderId: string;
+                        /** @enum {string} */
+                        status: "CREATED" | "PAID" | "FAILED" | "EXPIRED" | "REFUNDED" | "PARTIALLY_REFUNDED";
+                        /**
+                         * @description Set when the payment is booked but the seller refused to deliver; a refund follows.
+                         * @enum {string}
+                         */
+                        fulfilment?: "FAILED";
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7592,6 +7628,20 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A signed URL for the PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                        expiresInSec: number;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7632,6 +7682,20 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A signed URL for the PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                        expiresInSec: number;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -9774,6 +9838,15 @@ export interface operations {
                 cursor?: string;
                 /** @description Page size, 1-100 (default 20). */
                 limit?: number;
+                q?: string;
+                category?: string;
+                level?: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                language?: "en" | "hi" | "ta" | "te" | "bn" | "mr" | "gu" | "kn" | "ml" | "pa" | "ur" | "or" | "as" | "fr" | "de" | "es" | "ar" | "zh" | "ja";
+                price?: "free" | "paid";
+                minPrice?: string;
+                maxPrice?: string;
+                minRating?: number;
+                sort?: "relevance" | "newest" | "rating" | "popular";
             };
             header?: never;
             path?: never;
@@ -9781,11 +9854,40 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of published courses; nextCursor is null on the last page. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            /** @enum {string} */
+                            ownerType: "USER" | "ORG";
+                            ownerId: string;
+                            ownerName: string;
+                            slug: string;
+                            title: string;
+                            subtitle: string | null;
+                            categoryId: string;
+                            /** @enum {string} */
+                            level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                            language: string;
+                            tags: string[];
+                            pricePaise: components["schemas"]["Money"];
+                            thumbnailAssetId: string | null;
+                            promoVideoAssetId: string | null;
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            /** @description Null until 3 learners rated. */
+                            ratingAvg: number | null;
+                            ratingCount: number;
+                            enrolmentCount: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -10448,11 +10550,41 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Sections and lessons with durations and totals. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        course: {
+                            id: string;
+                            slug: string;
+                            title: string;
+                        };
+                        sections: {
+                            id: string;
+                            title: string;
+                            position: number;
+                            durationSec: number;
+                            lessons: {
+                                id: string;
+                                title: string;
+                                /** @enum {string} */
+                                type: "VIDEO" | "ARTICLE" | "QUIZ" | "RESOURCE";
+                                position: number;
+                                durationSec: number | null;
+                                isFreePreview: boolean;
+                                videoAssetId?: string;
+                            }[];
+                        }[];
+                        totals: {
+                            sections: number;
+                            lessons: number;
+                            durationSec: number;
+                        };
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -10474,11 +10606,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Active categories in display order. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            slug: string;
+                            name: string;
+                            position: number;
+                            isActive: boolean;
+                        }[];
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -10895,11 +11038,38 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The public page of the course. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        ownerType: "USER" | "ORG";
+                        ownerId: string;
+                        ownerName: string;
+                        slug: string;
+                        title: string;
+                        subtitle: string | null;
+                        categoryId: string;
+                        /** @enum {string} */
+                        level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                        language: string;
+                        tags: string[];
+                        pricePaise: components["schemas"]["Money"];
+                        thumbnailAssetId: string | null;
+                        promoVideoAssetId: string | null;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        /** @description Null until 3 learners rated. */
+                        ratingAvg: number | null;
+                        ratingCount: number;
+                        enrolmentCount: number;
+                        description: string;
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -10923,6 +11093,58 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Already enrolled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        courseId: string;
+                        courseSlug: string;
+                        courseTitle: string;
+                        thumbnailAssetId: string | null;
+                        /** @enum {string} */
+                        courseStatus: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** @description A moderator hid the course from the catalog; enrolled learners keep their access. */
+                        flagged: boolean;
+                        /** @enum {string} */
+                        source: "PURCHASE" | "FREE" | "ORG_SEAT";
+                        progressPct: number;
+                        /** Format: date-time */
+                        completedAt: string | null;
+                        /** Format: date-time */
+                        enrolledAt: string;
+                    };
+                };
+            };
+            /** @description Newly enrolled. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        courseId: string;
+                        courseSlug: string;
+                        courseTitle: string;
+                        thumbnailAssetId: string | null;
+                        /** @enum {string} */
+                        courseStatus: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** @description A moderator hid the course from the catalog; enrolled learners keep their access. */
+                        flagged: boolean;
+                        /** @enum {string} */
+                        source: "PURCHASE" | "FREE" | "ORG_SEAT";
+                        progressPct: number;
+                        /** Format: date-time */
+                        completedAt: string | null;
+                        /** Format: date-time */
+                        enrolledAt: string;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10957,6 +11179,35 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of enrolments; nextCursor is null on the last page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            courseId: string;
+                            courseSlug: string;
+                            courseTitle: string;
+                            thumbnailAssetId: string | null;
+                            /** @enum {string} */
+                            courseStatus: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                            /** @description A moderator hid the course from the catalog; enrolled learners keep their access. */
+                            flagged: boolean;
+                            /** @enum {string} */
+                            source: "PURCHASE" | "FREE" | "ORG_SEAT";
+                            progressPct: number;
+                            /** Format: date-time */
+                            completedAt: string | null;
+                            /** Format: date-time */
+                            enrolledAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10988,6 +11239,45 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Sections and lessons with the learner's progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        course: {
+                            id: string;
+                            slug: string;
+                            title: string;
+                            /** @enum {string} */
+                            status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                            progressPct: number;
+                            /** Format: date-time */
+                            completedAt: string | null;
+                        };
+                        /** @enum {string} */
+                        access: "ENROLLED" | "AUTHOR" | "PREVIEW" | "REVIEW";
+                        sections: {
+                            id: string;
+                            title: string;
+                            position: number;
+                            lessons: {
+                                id: string;
+                                title: string;
+                                /** @enum {string} */
+                                type: "VIDEO" | "ARTICLE" | "QUIZ" | "RESOURCE";
+                                position: number;
+                                durationSec: number | null;
+                                isFreePreview: boolean;
+                                isRequired: boolean;
+                                completed: boolean;
+                                positionSec: number;
+                            }[];
+                        }[];
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11019,6 +11309,44 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The lesson's content; only the field of its type is filled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        courseId: string;
+                        courseSlug: string;
+                        sectionId: string;
+                        title: string;
+                        /** @enum {string} */
+                        type: "VIDEO" | "ARTICLE" | "QUIZ" | "RESOURCE";
+                        position: number;
+                        durationSec: number | null;
+                        isFreePreview: boolean;
+                        isRequired: boolean;
+                        articleBody: string | null;
+                        videoAssetId: string | null;
+                        quizId: string | null;
+                        /** @description A 5-minute download link, for RESOURCE lessons. */
+                        resource: {
+                            url: string;
+                            filename: string | null;
+                            /** Format: date-time */
+                            expiresAt: string;
+                        } | null;
+                        /** @enum {string} */
+                        access: "ENROLLED" | "AUTHOR" | "PREVIEW" | "REVIEW";
+                        canTrackProgress: boolean;
+                        progress: {
+                            positionSec: number;
+                            completed: boolean;
+                        };
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11056,6 +11384,20 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Where the learner is now, the watch time credited and the course progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        positionSec: number;
+                        watchedSec: number;
+                        completed: boolean;
+                        courseProgressPct: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11087,6 +11429,20 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The lesson's progress after completion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        positionSec: number;
+                        watchedSec: number;
+                        completed: boolean;
+                        courseProgressPct: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11232,6 +11588,34 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The quiz as the learner sees it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        lessonId: string;
+                        courseSlug: string;
+                        passPct: number;
+                        passed: boolean;
+                        nextAttemptAt: string | null;
+                        questions: {
+                            id: string;
+                            prompt: string;
+                            /** @enum {string} */
+                            kind: "SINGLE" | "MULTIPLE";
+                            options: {
+                                id: string;
+                                text: string;
+                            }[];
+                            /** @description Option ids of the right answers; present only once the learner has a passing attempt. */
+                            correct?: string[];
+                        }[];
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11272,6 +11656,25 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The score, whether it passed and when the next attempt is allowed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        attemptId: string;
+                        scorePct: number;
+                        passed: boolean;
+                        passPct: number;
+                        nextAttemptAt: string;
+                        /** @description Right option ids per question id; present only when the attempt passed. */
+                        correct?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11306,6 +11709,31 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of certificates; nextCursor is null on the last page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            code: string;
+                            courseId: string;
+                            courseSlug: string;
+                            courseTitle: string;
+                            /** @description Null while the certificate waits for its name (PENDING_NAME). */
+                            learnerName: string | null;
+                            issuer: string;
+                            /** Format: date-time */
+                            issuedAt: string;
+                            /** @enum {string} */
+                            status: "VALID" | "REVOKED" | "PENDING_NAME";
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11343,6 +11771,28 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The certificate, now VALID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        code: string;
+                        courseId: string;
+                        courseSlug: string;
+                        courseTitle: string;
+                        /** @description Null while the certificate waits for its name (PENDING_NAME). */
+                        learnerName: string | null;
+                        issuer: string;
+                        /** Format: date-time */
+                        issuedAt: string;
+                        /** @enum {string} */
+                        status: "VALID" | "REVOKED" | "PENDING_NAME";
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11374,11 +11824,23 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description What the code proves; no personal data beyond the learner's name. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        code: string;
+                        learnerName: string;
+                        courseTitle: string;
+                        issuer: string;
+                        /** Format: date-time */
+                        issuedAt: string;
+                        /** @enum {string} */
+                        status: "VALID" | "REVOKED";
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -11402,6 +11864,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A short-lived link to the PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11438,11 +11913,38 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of reviews and the rating summary. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            rating: number;
+                            body: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            reply: string | null;
+                            /** Format: date-time */
+                            repliedAt: string | null;
+                            author: {
+                                handle: string | null;
+                                displayName: string;
+                                avatarAssetId: string | null;
+                            };
+                        }[];
+                        nextCursor: string | null;
+                        summary: {
+                            /** @description Null until 3 learners rated. */
+                            ratingAvg: number | null;
+                            ratingCount: number;
+                        };
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -11466,6 +11968,29 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description My review, including whether it is currently hidden. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        courseId: string;
+                        rating: number;
+                        body: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        reply: string | null;
+                        /** Format: date-time */
+                        repliedAt: string | null;
+                        /** @description True while a moderator or the end of the enrolment keeps the review off the course page. */
+                        hidden: boolean;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11504,6 +12029,29 @@ export interface operations {
             };
         };
         responses: {
+            /** @description My review after the write. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        courseId: string;
+                        rating: number;
+                        body: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        reply: string | null;
+                        /** Format: date-time */
+                        repliedAt: string | null;
+                        /** @description True while a moderator or the end of the enrolment keeps the review off the course page. */
+                        hidden: boolean;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11853,6 +12401,30 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of questions; nextCursor is null on the last page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            lessonId: string;
+                            body: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            answerCount: number;
+                            author: {
+                                handle: string | null;
+                                displayName: string;
+                                avatarAssetId: string | null;
+                            };
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11890,6 +12462,27 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The new question. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        lessonId: string;
+                        body: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        answerCount: number;
+                        author: {
+                            handle: string | null;
+                            displayName: string;
+                            avatarAssetId: string | null;
+                        };
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11926,6 +12519,30 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of answers; nextCursor is null on the last page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            questionId: string;
+                            body: string;
+                            isInstructor: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                            author: {
+                                handle: string | null;
+                                displayName: string;
+                                avatarAssetId: string | null;
+                            };
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11963,6 +12580,27 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The new answer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        questionId: string;
+                        body: string;
+                        isInstructor: boolean;
+                        /** Format: date-time */
+                        createdAt: string;
+                        author: {
+                            handle: string | null;
+                            displayName: string;
+                            avatarAssetId: string | null;
+                        };
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {

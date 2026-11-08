@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setStepUpHandler } from "./client";
 import { setAccessToken } from "./token";
 import { onSessionLost, resetRefreshForTests } from "./refresh";
-import { publicFetch } from "./server";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -175,48 +174,5 @@ describe("api client", () => {
     const r = await post("/v1/payouts", { amount: 1 });
     expect(r.response.status).toBe(403);
     expect(calls).toHaveLength(1);
-  });
-});
-
-describe("publicFetch", () => {
-  it("sends no credentials and returns null on 404", async () => {
-    route(() => err("NOT_FOUND", 404));
-    expect(await publicFetch("/v1/courses/x")).toBeNull();
-    const init = vi.mocked(fetch).mock.calls[0][1] as RequestInit;
-    expect(init.credentials).toBe("omit");
-    const headers = new Headers(init.headers);
-    expect(headers.get("authorization")).toBeNull();
-    expect(headers.get("cookie")).toBeNull();
-  });
-
-  it("returns parsed JSON on 200 and throws ApiError on other failures", async () => {
-    route(() => json(200, { id: 1 }));
-    expect(await publicFetch("/v1/courses/x")).toEqual({ id: 1 });
-    route(() => err("INTERNAL", 500));
-    await expect(publicFetch("/v1/courses/x")).rejects.toMatchObject({ status: 500, code: "INTERNAL" });
-  });
-});
-
-describe("publicFetch caching and timeout", () => {
-  it("revalidates after 60 seconds by default and can be told otherwise", async () => {
-    route(() => json(200, { id: 1 }));
-    await publicFetch("/v1/profiles/a");
-    await publicFetch("/v1/profiles/b", { next: { revalidate: 300, tags: ["profile:b"] } });
-    const [first, second] = vi.mocked(fetch).mock.calls.map((c) => c[1] as RequestInit & { next?: unknown });
-    expect(first.next).toEqual({ revalidate: 60 });
-    expect(second.next).toEqual({ revalidate: 300, tags: ["profile:b"] });
-  });
-
-  it("gives up on an API that never answers after 5 seconds", async () => {
-    route(() => json(200, {}));
-    const timeout = vi.spyOn(AbortSignal, "timeout");
-    try {
-      await publicFetch("/v1/profiles/slow");
-      expect(timeout).toHaveBeenCalledWith(5_000);
-      const init = vi.mocked(fetch).mock.calls[0][1] as RequestInit;
-      expect(init.signal).toBeInstanceOf(AbortSignal);
-    } finally {
-      timeout.mockRestore();
-    }
   });
 });

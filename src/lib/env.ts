@@ -18,3 +18,13 @@ export const env: Env = parseEnv({
   NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
 });
+
+/**
+ * Server-only settings. A getter, so it is read when used; it is not NEXT_PUBLIC_, so Next never puts it in a browser bundle.
+ * The secret that tells the API this request comes from the web server (see publicFetch).
+ */
+export const serverEnv = {
+  get ssrSecret(): string | undefined {
+    return process.env.SSR_SHARED_SECRET || undefined;
+  },
+};

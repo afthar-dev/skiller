@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { formatPaise } from "./format";
+
+describe("formatPaise", () => {
+  it("shows whole rupees without decimals", () => {
+    expect(formatPaise("49900")).toBe("₹499");
+    expect(formatPaise("0")).toBe("₹0");
+  });
+  it("shows paise when there are any", () => {
+    expect(formatPaise("49950")).toBe("₹499.50");
+    expect(formatPaise("5")).toBe("₹0.05");
+  });
+  it("groups digits the Indian way and never loses precision", () => {
+    expect(formatPaise("1000000000")).toBe("₹1,00,00,000");
+    expect(formatPaise("123456789012345678901")).toBe("₹12,34,56,78,90,12,34,56,789.01");
+  });
+  it("says Free for zero when asked", () => {
+    expect(formatPaise("0", { free: true })).toBe("Free");
+    expect(formatPaise("100", { free: true })).toBe("₹1");
+  });
+  it("rejects anything that is not a whole number of paise", () => {
+    expect(() => formatPaise("12.5")).toThrow();
+    expect(() => formatPaise("-5")).toThrow();
+    expect(() => formatPaise("")).toThrow();
+    expect(() => formatPaise("1e3")).toThrow();
+  });
+});

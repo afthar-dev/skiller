@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const publicFetch = vi.fn();
-vi.mock("@/lib/api", async () => {
+vi.mock("@/lib/api/server", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, publicFetch: (...a: unknown[]) => publicFetch(...a) };
 });
@@ -55,7 +55,7 @@ describe("profile page", () => {
     publicFetch.mockResolvedValue(null);
     await expect(ProfilePage(props("nobody"))).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
-    expect(publicFetch).toHaveBeenCalledWith("/v1/profiles/nobody", { next: { tags: ["profile:nobody"] } });
+    expect(publicFetch).toHaveBeenCalledWith("/v1/profiles/nobody", { tags: ["profile:nobody"] });
   });
 
   it("renders the public sections", async () => {
