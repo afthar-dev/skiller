@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { legacyRedirects } from "./src/lib/redirects";
 
 const nextConfig: NextConfig = {
   // e2e builds go to their own folder so they never overwrite a normal build.
@@ -9,6 +10,9 @@ const nextConfig: NextConfig = {
   // Streamed shells can turn notFound() into a 200, so these stay off: real 404s matter.
   cacheComponents: false,
   partialPrefetching: false,
+  async redirects() {
+    return [...legacyRedirects];
+  },
   turbopack: {
     rules: {
       "*.css": {

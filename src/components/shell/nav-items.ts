@@ -53,5 +53,7 @@ export function navItems(me: Me | null): NavItem[] {
 export function isActive(href: string, pathname: string): boolean {
   const path = href.split("?")[0];
   if (path === "/soon") return false;
+  // Category pages live at /categories/<slug> (not under /courses, so no course slug can be shadowed) but belong to Courses.
+  if (path === "/courses" && pathname.startsWith("/categories/")) return true;
   return pathname === path || pathname.startsWith(`${path}/`);
 }

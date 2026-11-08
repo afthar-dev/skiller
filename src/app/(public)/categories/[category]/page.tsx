@@ -20,7 +20,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return {
     title: `${found.name} courses`,
     description: `Browse ${found.name} courses on Skiller.`,
-    alternates: { canonical: `/courses/category/${found.slug}` },
+    alternates: { canonical: `/categories/${found.slug}` },
     ...(filtered ? { robots: { index: false, follow: true } } : {}),
   };
 }
@@ -30,5 +30,5 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const found = await findCategory(category);
   if (!found) notFound();
   const query = parseCatalogParams(await searchParams, { category: found.slug });
-  return <CatalogView query={query} basePath={`/courses/category/${found.slug}`} categoryName={found.name} />;
+  return <CatalogView query={query} basePath={`/categories/${found.slug}`} categoryName={found.name} />;
 }

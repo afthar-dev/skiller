@@ -36,7 +36,7 @@ export async function CatalogView({ query, basePath, categoryName }: { query: Ca
             {categories.map((c) => (
               <li key={c.id} className="shrink-0">
                 <Link
-                  href={`/courses/category/${c.slug}`}
+                  href={`/categories/${c.slug}`}
                   className="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/60"
                 >
                   {c.name}

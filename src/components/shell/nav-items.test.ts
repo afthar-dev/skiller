@@ -60,6 +60,6 @@ describe("isActive", () => {
   it("marks Courses current on the catalog, a course and a category", () => {
     expect(isActive("/courses", "/courses")).toBe(true);
     expect(isActive("/courses", "/courses/intro")).toBe(true);
-    expect(isActive("/courses", "/courses/category/design")).toBe(true);
+    expect(isActive("/courses", "/categories/design")).toBe(true);
   });
 });
