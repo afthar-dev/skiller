@@ -46,11 +46,20 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   );
 }
 
-export function NoAccess() {
+export function NoAccess({
+  title = "You don't have access",
+  hint = "Ask an admin if you think this is a mistake.",
+  action,
+}: {
+  title?: string;
+  hint?: string;
+  action?: ReactNode;
+}) {
   return (
     <div className="flex flex-col items-center gap-2 p-10 text-center">
-      <h2 className="font-display text-lg font-bold">You don&apos;t have access</h2>
-      <p className="text-sm text-muted-foreground">Ask an admin if you think this is a mistake.</p>
+      <h2 className="font-display text-lg font-bold">{title}</h2>
+      <p className="text-sm text-muted-foreground">{hint}</p>
+      {action && <div className="mt-2">{action}</div>}
     </div>
   );
 }

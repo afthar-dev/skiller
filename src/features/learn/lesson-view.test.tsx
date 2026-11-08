@@ -1,0 +1,96 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const get = vi.fn();
+vi.mock("@/lib/api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+  return { ...actual, api: { GET: (...a: unknown[]) => get(...a), POST: vi.fn() } };
+});
+vi.mock("./video-player", () => ({ VideoPlayer: () => <div data-testid="player" />, resumePosition: () => 0 }));
+
+import { LessonView } from "./lesson-view";
+
+const failure = (status: number, code: string) => ({ error: { error: { code, message: "m", details: null } }, response: { status } });
+const ok = (data: unknown) => ({ data, response: { status: 200 } });
+const lessonBody = {
+  id: "l2",
+  courseId: "c1",
+  courseSlug: "intro",
+  sectionId: "s1",
+  title: "Second",
+  type: "ARTICLE",
+  position: 2,
+  durationSec: null,
+  isFreePreview: false,
+  isRequired: true,
+  articleBody: "Text",
+  videoAssetId: null,
+  quizId: null,
+  resource: null,
+  access: "ENROLLED",
+  canTrackProgress: true,
+  progress: { positionSec: 0, completed: false },
+};
+const tree = {
+  course: { id: "c1", slug: "intro", title: "Intro", status: "PUBLISHED", progressPct: 0, completedAt: null },
+  access: "ENROLLED",
+  sections: [
+    {
+      id: "s1",
+      title: "One",
+      position: 1,
+      lessons: [
+        { id: "l1", title: "First", type: "ARTICLE", position: 1, durationSec: null, isFreePreview: false, isRequired: true, completed: true, positionSec: 0 },
+        { id: "l2", title: "Second", type: "ARTICLE", position: 2, durationSec: null, isFreePreview: false, isRequired: true, completed: false, positionSec: 0 },
+        { id: "l3", title: "Third", type: "VIDEO", position: 3, durationSec: 60, isFreePreview: false, isRequired: true, completed: false, positionSec: 0 },
+      ],
+    },
+  ],
+};
+
+const renderView = (props: { preview?: boolean } = {}) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LessonView slug="intro" lessonId="l2" {...props} />
+    </QueryClientProvider>,
+  );
+
+beforeEach(() => get.mockReset());
+
+describe("LessonView", () => {
+  it.each([
+    [403, "COURSE_NOT_ENROLLED"],
+    [404, "LESSON_NOT_FOUND"],
+  ])("shows NoAccess with a link to the course page on a %i", async (status, code) => {
+    get.mockImplementation(async (path: string) => (path === "/v1/learn/lessons/{id}" ? failure(status, code) : failure(status, code)));
+    renderView();
+    expect(await screen.findByText(/don't have access/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to the course page" })).toHaveAttribute("href", "/courses/intro");
+  });
+
+  it("shows an error with Retry for a server failure", async () => {
+    get.mockResolvedValue(failure(500, "INTERNAL"));
+    renderView();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("shows the lesson with previous and next links from the course outline", async () => {
+    get.mockImplementation(async (path: string) => (path === "/v1/learn/lessons/{id}" ? ok(lessonBody) : ok(tree)));
+    renderView();
+    expect(await screen.findByRole("heading", { name: "Second" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Previous lesson: First/ })).toHaveAttribute("href", "/learn/intro/lessons/l1");
+    expect(screen.getByRole("link", { name: /Next lesson: Third/ })).toHaveAttribute("href", "/learn/intro/lessons/l3");
+  });
+
+  it("shows no outline links and no Mark complete in a preview", async () => {
+    get.mockImplementation(async (path: string) =>
+      path === "/v1/learn/lessons/{id}" ? ok({ ...lessonBody, access: "PREVIEW", canTrackProgress: false, isFreePreview: true }) : failure(403, "COURSE_NOT_ENROLLED"),
+    );
+    renderView({ preview: true });
+    expect(await screen.findByRole("heading", { name: "Second" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Next lesson/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark complete" })).not.toBeInTheDocument();
+  });
+});
