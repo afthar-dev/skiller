@@ -66,4 +66,11 @@ describe("errors", () => {
       expect(e).toMatchObject({ status: 404, code: "NOT_FOUND", details: { x: 1 }, requestId: "r1" });
     }
   });
+
+  it("explains checkout refusals in plain words", () => {
+    expect(friendlyMessage(apiError("COUPON_EXPIRED", null, 422))).toBe("This coupon has expired.");
+    expect(friendlyMessage(apiError("COUPON_ALREADY_USED", null, 409))).toBe("You have already used this coupon.");
+    expect(friendlyMessage(apiError("ITEM_NOT_PURCHASABLE", { reason: "COURSE_ALREADY_ENROLLED" }, 409))).toBe("You already have this course.");
+    expect(friendlyMessage(apiError("ITEM_NOT_PURCHASABLE", null, 409))).toBe("This item cannot be bought right now.");
+  });
 });

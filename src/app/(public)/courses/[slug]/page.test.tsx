@@ -7,6 +7,7 @@ const notFound = vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
 });
 vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
+vi.mock("@/features/checkout", () => ({ CourseCta: ({ course }: { course: { slug: string } }) => <button>cta for {course.slug}</button> }));
 vi.mock("@/features/catalog/reviews-list", () => ({ ReviewsList: () => <div>reviews</div> }));
 
 import CoursePage, { generateMetadata } from "./page";
@@ -105,11 +106,12 @@ describe("course page", () => {
     expect(screen.getByText(/Deep dive/).closest("li")).toHaveTextContent(/locked/i);
   });
 
-  it("renders the description as safe markdown and leaves a slot for the buy button", async () => {
+  it("renders the description as safe markdown and puts the buy control in the slot", async () => {
     serve();
     const { container } = render(await CoursePage(props()));
     expect(screen.getByRole("heading", { name: "About" })).toBeInTheDocument();
     expect(container.innerHTML).not.toContain("javascript:");
     expect(screen.getAllByTestId("course-cta-slot").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "cta for intro" })).toBeInTheDocument();
   });
 });

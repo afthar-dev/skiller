@@ -83,6 +83,27 @@ const MESSAGES: Record<string, string> = {
   OTP_LOCKED: "Too many wrong codes. Request a new code to continue.",
   STEP_UP_REQUIRED: "Please verify your email code to continue.",
   SERVICE_UNAVAILABLE: "The service is temporarily unavailable. Please try again shortly.",
+  COUPON_NOT_FOUND: "We could not find that coupon code.",
+  COUPON_INACTIVE: "This coupon is no longer active.",
+  COUPON_EXPIRED: "This coupon has expired.",
+  COUPON_NOT_APPLICABLE: "This coupon does not apply to this course.",
+  COUPON_EXHAUSTED: "This coupon has been used up.",
+  COUPON_ALREADY_USED: "You have already used this coupon.",
+  CHECKOUT_TOTAL_TOO_LOW: "This coupon leaves less than 1 rupee to pay. Try another code.",
+  CHECKOUT_SELF_PURCHASE: "You cannot buy your own course.",
+  PAYMENT_GATEWAY_ERROR: "The payment service is unavailable right now. Please try again shortly.",
+  PAYMENT_SIGNATURE_INVALID: "We could not confirm that payment. If money left your account, it will show in your orders.",
+  IDEMPOTENCY_IN_PROGRESS: "Your payment is still being set up. Wait a moment and try again.",
+  COURSE_PAYMENT_REQUIRED: "This course has to be bought.",
+  COURSE_OWN: "You author this course.",
+};
+
+const NOT_PURCHASABLE: Record<string, string> = {
+  COURSE_ALREADY_ENROLLED: "You already have this course.",
+  COURSE_OWN: "You author this course.",
+  COURSE_FREE: "This course is free. Enrol instead of paying.",
+  COURSE_ORG_SEAT: "This course is included with your organization seat.",
+  COURSE_NOT_AVAILABLE: "This course is not available to buy right now.",
 };
 
 export function friendlyMessage(error: unknown): string {
@@ -90,6 +111,10 @@ export function friendlyMessage(error: unknown): string {
     const wait = (error.details as { retryAfterSec?: unknown } | null)?.retryAfterSec;
     if (error.code === "RATE_LIMITED" && typeof wait === "number" && wait > 0) {
       return `Too many attempts. Please try again in ${waitText(Math.ceil(wait))}.`;
+    }
+    if (error.code === "ITEM_NOT_PURCHASABLE") {
+      const reason = (error.details as { reason?: unknown } | null)?.reason;
+      return (typeof reason === "string" && NOT_PURCHASABLE[reason]) || "This item cannot be bought right now.";
     }
     const known = MESSAGES[error.code];
     if (known) return known;
