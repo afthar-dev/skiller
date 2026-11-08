@@ -12,7 +12,8 @@ export type RazorpayResult = {
 export type RazorpayOptions = {
   key: string;
   order_id: string;
-  amount: string;
+  /** Integer paise. Razorpay's script wants a number; the API's decimal string is converted once, in open.ts. */
+  amount: number;
   currency: string;
   name?: string;
   prefill?: { name?: string; email?: string };

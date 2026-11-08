@@ -32,12 +32,23 @@ describe("openRazorpay", () => {
     expect(options).toMatchObject({
       key: "rzp_test_key",
       order_id: "order_R1",
-      amount: "49950",
+      amount: 49950,
       currency: "INR",
       prefill: { name: "Ada", email: "ada@example.com" },
     });
     options.handler({ razorpay_payment_id: "pay_1", razorpay_order_id: "order_R1", razorpay_signature: "sig", extra: "x" });
     await expect(result).resolves.toEqual({ razorpay_payment_id: "pay_1", razorpay_order_id: "order_R1", razorpay_signature: "sig" });
+  });
+
+  it("passes the amount as an integer number and refuses a value that is not exact paise", async () => {
+    const result = openRazorpay(started, {});
+    await vi.waitFor(() => expect(open).toHaveBeenCalled());
+    expect(typeof options.amount).toBe("number");
+    options.modal.ondismiss();
+    await result;
+    for (const bad of ["499.50", "-5", "", "9007199254740993", "abc"]) {
+      await expect(openRazorpay({ ...started, amountPaise: bad }, {})).rejects.toThrow("Invalid payment amount");
+    }
   });
 
   it("resolves 'dismissed' when the customer closes the window", async () => {
