@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { isNoAccess } from "./access";
 import { CurriculumNav } from "./curriculum-nav";
+import { CourseThumb } from "@/features/catalog";
 import { NoCourseAccess } from "./no-course-access";
 import { useLearnCourse } from "./queries";
 
@@ -40,6 +41,7 @@ export function LearnShell({ slug, children }: { slug: string; children: ReactNo
             <ChevronLeft aria-hidden />
           </Link>
         </Button>
+        <CourseThumb slug={info.slug} title={info.title} thumbnailUrl={info.thumbnailUrl} className="hidden h-9 w-16 shrink-0 rounded-md sm:block" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-sm font-bold">{info.title}</p>
           <p className="text-xs text-muted-foreground">{info.progressPct}% complete</p>

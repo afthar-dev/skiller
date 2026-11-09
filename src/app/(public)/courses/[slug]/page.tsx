@@ -60,7 +60,7 @@ export default async function CoursePage({ params }: Props) {
 
       <div className="min-w-0 space-y-10">
         <header>
-          <CourseThumb slug={course.slug} className="mb-5 aspect-video w-full rounded-xl lg:hidden" />
+          <CourseThumb slug={course.slug} title={course.title} thumbnailUrl={course.thumbnailUrl} className="mb-5 aspect-video w-full rounded-xl lg:hidden" />
           <h1 className="font-display text-3xl leading-tight font-black tracking-tight text-balance sm:text-4xl">{course.title}</h1>
           {course.subtitle && <p className="mt-2 text-lg text-muted-foreground">{course.subtitle}</p>}
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
@@ -110,7 +110,7 @@ export default async function CoursePage({ params }: Props) {
 
       <aside className="lg:sticky lg:top-20 lg:self-start">
         <div className="hidden overflow-hidden rounded-xl border border-border lg:block">
-          <CourseThumb slug={course.slug} className="aspect-video w-full" />
+          <CourseThumb slug={course.slug} title={course.title} thumbnailUrl={course.thumbnailUrl} className="aspect-video w-full" />
           <dl className="space-y-1 p-4 text-sm text-muted-foreground">
             <div className="flex justify-between gap-3">
               <dt>Level</dt>

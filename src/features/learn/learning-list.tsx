@@ -28,7 +28,7 @@ function Item({ item }: { item: Enrolment }) {
   const done = item.completedAt !== null || item.progressPct >= 100;
   return (
     <li className="flex gap-3 p-4">
-      <CourseThumb slug={item.courseSlug} className="size-16 shrink-0 rounded-lg sm:size-20" />
+      <CourseThumb slug={item.courseSlug} title={item.courseTitle} thumbnailUrl={item.thumbnailUrl} className="size-16 shrink-0 rounded-lg sm:size-20" />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <Link
           href={`/courses/${item.courseSlug}`}

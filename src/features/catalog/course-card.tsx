@@ -11,7 +11,14 @@ function hueOf(slug: string): number {
   return h;
 }
 
-export function CourseThumb({ slug, className = "" }: { slug: string; className?: string }) {
+export function CourseThumb({ slug, title, thumbnailUrl, className = "" }: { slug: string; title: string; thumbnailUrl: string | null; className?: string }) {
+  if (thumbnailUrl) {
+    return (
+      // A plain img: the API already serves a sized webp rendition from the media host, so next/image's optimiser (and its host allow-list) adds nothing.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={thumbnailUrl} alt={`Thumbnail for ${title}`} width={1024} height={576} loading="lazy" decoding="async" className={`bg-muted object-cover ${className}`} />
+    );
+  }
   const hue = hueOf(slug);
   return (
     <div
@@ -27,7 +34,7 @@ export function CourseThumb({ slug, className = "" }: { slug: string; className?
 export function CourseCard({ course }: { course: CourseSummary }) {
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow focus-within:ring-[3px] focus-within:ring-ring/60 hover:shadow-md">
-      <CourseThumb slug={course.slug} className="aspect-video w-full" />
+      <CourseThumb slug={course.slug} title={course.title} thumbnailUrl={course.thumbnailUrl} className="aspect-video w-full" />
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h3 className="font-display text-base leading-snug font-bold text-balance">
           <Link href={`/courses/${course.slug}`} className="outline-none after:absolute after:inset-0">
