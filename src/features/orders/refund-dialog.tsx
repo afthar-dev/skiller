@@ -15,7 +15,6 @@ type Props = {
   order: { id: string; totalPaise: string; items: { title: string }[] };
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onRequested: (orderId: string) => void;
 };
 
 /** The API explains a refusal itself (window, progress, an earlier refund); show its words. */
@@ -25,7 +24,7 @@ function refusalText(error: unknown): string {
 }
 
 /** Asks for a full refund of one paid order. Finance decides; the API enforces the window and the 30% progress rule. */
-export function RefundDialog({ order, open, onOpenChange, onRequested }: Props) {
+export function RefundDialog({ order, open, onOpenChange }: Props) {
   const queryClient = useQueryClient();
   const keys = useRef(createAttemptKeys());
   const [reason, setReason] = useState("");
@@ -51,7 +50,6 @@ export function RefundDialog({ order, open, onOpenChange, onRequested }: Props) 
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: orderKeys.all });
-      onRequested(order.id);
       onOpenChange(false);
     },
     onError: (e) => setProblem(refusalText(e)),

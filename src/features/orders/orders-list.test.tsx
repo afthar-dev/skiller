@@ -27,6 +27,7 @@ const order = (over: Record<string, unknown>) => ({
   paidAt: iso(1),
   invoiceId: "inv1",
   creditNoteId: null,
+  refund: null,
   ...over,
 });
 const page = (items: unknown[], nextCursor: string | null = null) => ({ data: { items, nextCursor }, response: { status: 200 } });
@@ -113,5 +114,34 @@ describe("OrdersList", () => {
     await userEvent.click(await screen.findByRole("button", { name: /load more/i }));
     expect(await screen.findByText("Second course")).toBeInTheDocument();
     expect(get).toHaveBeenLastCalledWith("/v1/orders", { params: { query: { limit: 20, cursor: "cur1" } } });
+  });
+});
+
+describe("OrdersList refund state", () => {
+  it.each([
+    ["REQUESTED", "Refund requested"],
+    ["APPROVED", "Refund approved"],
+    ["PROCESSING", "Refund being processed"],
+    ["PROCESSED", "Refund processed"],
+  ])("shows %s from the order after a reload and hides Request refund", async (status, text) => {
+    get.mockResolvedValue(page([order({ refund: { id: "r1", status, requestedAt: iso(0) } })]));
+    renderList();
+    const row = (await screen.findAllByRole("listitem"))[0];
+    expect(within(row).getByText(text)).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "Request refund" })).not.toBeInTheDocument();
+  });
+
+  it("shows the refund state once the refreshed orders carry it", async () => {
+    const post = vi.fn().mockResolvedValue({ data: { id: "r1", status: "REQUESTED" }, response: { status: 201 } });
+    const { api } = await import("@/lib/api");
+    vi.spyOn(api, "POST").mockImplementation(post);
+    get.mockResolvedValueOnce(page([order({})])).mockResolvedValue(page([order({ refund: { id: "r1", status: "REQUESTED", requestedAt: iso(0) } })]));
+    renderList();
+    await userEvent.click(await screen.findByRole("button", { name: "Request refund" }));
+    await userEvent.type(await screen.findByLabelText(/why/i), "Changed my mind");
+    const dialog = screen.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Request refund" }));
+    expect(await screen.findByText("Refund requested")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Request refund" })).not.toBeInTheDocument();
   });
 });

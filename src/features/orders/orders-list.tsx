@@ -18,6 +18,13 @@ const STATUS_LABELS: Record<Order["status"], string> = {
   PARTIALLY_REFUNDED: "Partly refunded",
 };
 
+const REFUND_LABELS: Record<NonNullable<Order["refund"]>["status"], string> = {
+  REQUESTED: "Refund requested",
+  APPROVED: "Refund approved",
+  PROCESSING: "Refund being processed",
+  PROCESSED: "Refund processed",
+};
+
 const when = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 const day = (iso: string) => {
   const d = new Date(iso);
@@ -35,7 +42,6 @@ export function OrdersList() {
   const [message, setMessage] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [refunding, setRefunding] = useState<Order | null>(null);
-  const [requested, setRequested] = useState<ReadonlySet<string>>(new Set());
 
   if (orders.isPending) return <Loading label="Loading your orders" />;
   if (orders.isError) return <ErrorState error={orders.error} onRetry={() => void orders.refetch()} />;
@@ -61,7 +67,7 @@ export function OrdersList() {
     <div className="flex flex-col gap-4">
       <ul className="divide-y divide-border rounded-lg border border-border">
         {items.map((order) => {
-          const canRefund = isRefundWindowOpen(order) && !requested.has(order.id);
+          const canRefund = order.refund === null && isRefundWindowOpen(order);
           return (
             <li key={order.id} className="flex flex-col gap-3 p-4">
               <div className="flex items-start justify-between gap-3">
@@ -104,7 +110,7 @@ export function OrdersList() {
                     Request refund
                   </Button>
                 )}
-                {requested.has(order.id) && <p className="self-center text-sm text-muted-foreground">Refund requested</p>}
+                {order.refund && <p className="self-center text-sm text-muted-foreground">{REFUND_LABELS[order.refund.status]}</p>}
               </div>
               {message?.id === order.id && (
                 <p role="alert" className="text-sm text-error">
@@ -129,7 +135,6 @@ export function OrdersList() {
           onOpenChange={(open) => {
             if (!open) setRefunding(null);
           }}
-          onRequested={(id) => setRequested((prev) => new Set(prev).add(id))}
         />
       )}
     </div>

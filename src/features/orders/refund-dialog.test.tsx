@@ -17,14 +17,15 @@ const order = { id: "o1", totalPaise: "49950", items: [{ title: "Intro to Design
 const refusal = (status: number, code: string, message: string) => ({ error: { error: { code, message, details: null }, requestId: "r" }, response: { status } });
 const keyOf = (n: number) => (post.mock.calls[n][1] as { headers: Record<string, string> }).headers["Idempotency-Key"];
 
-function renderDialog(onRequested = vi.fn()) {
+function renderDialog(onOpenChange = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
   render(
     <QueryClientProvider client={client}>
-      <RefundDialog order={order} open onOpenChange={() => {}} onRequested={onRequested} />
+      <RefundDialog order={order} open onOpenChange={onOpenChange} />
     </QueryClientProvider>,
   );
-  return onRequested;
+  return { onOpenChange, invalidate };
 }
 
 beforeEach(() => post.mockReset());
@@ -43,12 +44,13 @@ describe("isRefundWindowOpen", () => {
 });
 
 describe("RefundDialog", () => {
-  it("sends the reason with an Idempotency-Key and reports the request", async () => {
+  it("sends the reason with an Idempotency-Key and refreshes the orders, so the refund state comes from the server", async () => {
     post.mockResolvedValue({ data: { id: "r1", status: "REQUESTED" }, response: { status: 201 } });
-    const onRequested = renderDialog();
+    const { onOpenChange, invalidate } = renderDialog();
     await userEvent.type(screen.getByLabelText(/why/i), "Not what I expected");
     await userEvent.click(screen.getByRole("button", { name: "Request refund" }));
-    await waitFor(() => expect(onRequested).toHaveBeenCalledWith("o1"));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["orders"] });
     expect(post).toHaveBeenCalledWith("/v1/orders/{id}/refund-requests", {
       params: { path: { id: "o1" } },
       body: { reason: "Not what I expected" },
