@@ -3554,6 +3554,14 @@ export interface components {
             paidAt: string | null;
             invoiceId: string | null;
             creditNoteId: string | null;
+            /** @description The order's live refund; null when none was asked for or it was rejected or failed. */
+            refund: {
+                id: string;
+                /** @enum {string} */
+                status: "REQUESTED" | "APPROVED" | "PROCESSING" | "PROCESSED";
+                /** Format: date-time */
+                requestedAt: string;
+            } | null;
         };
         AdminOrder: components["schemas"]["Order"] & {
             buyerId: string;
@@ -9877,6 +9885,8 @@ export interface operations {
                             tags: string[];
                             pricePaise: components["schemas"]["Money"];
                             thumbnailAssetId: string | null;
+                            /** @description Public URL of the 1024 px wide rendition of the thumbnail (16:9 card size); null when there is no thumbnail or it is not ready. */
+                            thumbnailUrl: string | null;
                             promoVideoAssetId: string | null;
                             /** Format: date-time */
                             publishedAt: string | null;
@@ -11060,6 +11070,8 @@ export interface operations {
                         tags: string[];
                         pricePaise: components["schemas"]["Money"];
                         thumbnailAssetId: string | null;
+                        /** @description Public URL of the 1024 px wide rendition of the thumbnail (16:9 card size); null when there is no thumbnail or it is not ready. */
+                        thumbnailUrl: string | null;
                         promoVideoAssetId: string | null;
                         /** Format: date-time */
                         publishedAt: string | null;
@@ -11105,6 +11117,8 @@ export interface operations {
                         courseSlug: string;
                         courseTitle: string;
                         thumbnailAssetId: string | null;
+                        /** @description Public URL of the 1024 px wide rendition of the thumbnail (16:9 card size); null when there is no thumbnail or it is not ready. */
+                        thumbnailUrl: string | null;
                         /** @enum {string} */
                         courseStatus: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
                         /** @description A moderator hid the course from the catalog; enrolled learners keep their access. */
@@ -11131,6 +11145,8 @@ export interface operations {
                         courseSlug: string;
                         courseTitle: string;
                         thumbnailAssetId: string | null;
+                        /** @description Public URL of the 1024 px wide rendition of the thumbnail (16:9 card size); null when there is no thumbnail or it is not ready. */
+                        thumbnailUrl: string | null;
                         /** @enum {string} */
                         courseStatus: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
                         /** @description A moderator hid the course from the catalog; enrolled learners keep their access. */
@@ -11192,6 +11208,8 @@ export interface operations {
                             courseSlug: string;
                             courseTitle: string;
                             thumbnailAssetId: string | null;
+                            /** @description Public URL of the 1024 px wide rendition of the thumbnail (16:9 card size); null when there is no thumbnail or it is not ready. */
+                            thumbnailUrl: string | null;
                             /** @enum {string} */
                             courseStatus: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
                             /** @description A moderator hid the course from the catalog; enrolled learners keep their access. */
@@ -11255,6 +11273,8 @@ export interface operations {
                             progressPct: number;
                             /** Format: date-time */
                             completedAt: string | null;
+                            /** @description Public URL of the 1024 px wide rendition of the thumbnail (16:9 card size); null when there is no thumbnail or it is not ready. */
+                            thumbnailUrl: string | null;
                         };
                         /** @enum {string} */
                         access: "ENROLLED" | "AUTHOR" | "PREVIEW" | "REVIEW";
