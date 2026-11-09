@@ -73,4 +73,14 @@ describe("errors", () => {
     expect(friendlyMessage(apiError("ITEM_NOT_PURCHASABLE", { reason: "COURSE_ALREADY_ENROLLED" }, 409))).toBe("You already have this course.");
     expect(friendlyMessage(apiError("ITEM_NOT_PURCHASABLE", null, 409))).toBe("This item cannot be bought right now.");
   });
+
+  it("explains learning refusals in plain words", () => {
+    expect(friendlyMessage(apiError("QUIZ_COOLDOWN", { retryAfterSec: 42 }, 429))).toBe("Wait 42 seconds before trying this quiz again.");
+    expect(friendlyMessage(apiError("QUIZ_COOLDOWN", null, 429))).toBe("Wait a minute before trying this quiz again.");
+    expect(friendlyMessage(apiError("QA_NOT_ALLOWED", null, 403))).toMatch(/enrol/i);
+    expect(friendlyMessage(apiError("REVIEW_NOT_ALLOWED", null, 403))).toMatch(/enrolled learners/i);
+    expect(friendlyMessage(apiError("CERTIFICATE_NAME_SET", null, 409))).toMatch(/already/i);
+    expect(friendlyMessage(apiError("CERTIFICATE_REVOKED", null, 410))).toMatch(/revoked/i);
+    expect(friendlyMessage(apiError("CERTIFICATE_NAME_INVALID", null, 422))).toMatch(/name/i);
+  });
 });

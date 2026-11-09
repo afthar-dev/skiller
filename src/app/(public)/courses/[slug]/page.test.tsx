@@ -8,6 +8,7 @@ const notFound = vi.fn(() => {
 });
 vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
 vi.mock("@/features/checkout", () => ({ CourseCta: ({ course }: { course: { slug: string } }) => <button>cta for {course.slug}</button> }));
+vi.mock("@/features/reviews", () => ({ ReviewForm: () => null }));
 vi.mock("@/features/catalog/reviews-list", () => ({ ReviewsList: () => <div>reviews</div> }));
 
 import CoursePage, { generateMetadata } from "./page";

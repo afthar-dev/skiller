@@ -10,13 +10,11 @@ import { ArticleLesson } from "./article-lesson";
 import { NoCourseAccess } from "./no-course-access";
 import { nextLesson, previousLesson } from "./next-lesson";
 import { useLearnCourse, useLesson, useRefreshProgress } from "./queries";
+import { QaThread } from "./qa-thread";
+import { QuizView } from "./quiz-view";
 import { ResourceLesson } from "./resource-lesson";
 import type { LessonContent, LessonRef } from "./types";
 import { VideoPlayer, resumePosition } from "./video-player";
-
-function QuizSlot({ lesson }: { lesson: LessonContent }) {
-  return <Empty title="Quiz" hint={lesson.quizId ? "Loading the quiz" : "This quiz has no questions yet."} />;
-}
 
 function Body({ lesson, track }: { lesson: LessonContent; track: boolean }) {
   const refresh = useRefreshProgress(lesson.courseSlug);
@@ -46,7 +44,11 @@ function Body({ lesson, track }: { lesson: LessonContent; track: boolean }) {
     case "RESOURCE":
       return <ResourceLesson lesson={lesson} />;
     case "QUIZ":
-      return <QuizSlot lesson={lesson} />;
+      return lesson.quizId ? (
+        <QuizView key={lesson.quizId} quizId={lesson.quizId} lessonId={lesson.id} slug={lesson.courseSlug} />
+      ) : (
+        <Empty title="No quiz yet" hint="This quiz has no questions yet." />
+      );
   }
 }
 
@@ -97,6 +99,7 @@ export function LessonView({ slug, lessonId, preview = false }: { slug: string; 
           )}
         </div>
       )}
+      {!preview && content.access !== "PREVIEW" && <QaThread lessonId={content.id} />}
     </article>
   );
 }

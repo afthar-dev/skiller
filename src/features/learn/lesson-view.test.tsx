@@ -77,7 +77,7 @@ describe("LessonView", () => {
   });
 
   it("shows the lesson with previous and next links from the course outline", async () => {
-    get.mockImplementation(async (path: string) => (path === "/v1/learn/lessons/{id}" ? ok(lessonBody) : ok(tree)));
+    get.mockImplementation(async (path: string) => (path === "/v1/learn/lessons/{id}" ? ok(lessonBody) : path === "/v1/learn/lessons/{id}/questions" ? ok({ items: [], nextCursor: null }) : ok(tree)));
     renderView();
     expect(await screen.findByRole("heading", { name: "Second" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /Previous lesson: First/ })).toHaveAttribute("href", "/learn/intro/lessons/l1");

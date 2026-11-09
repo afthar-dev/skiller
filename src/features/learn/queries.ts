@@ -26,9 +26,10 @@ export function useLearning() {
 }
 
 /** The curriculum of a course I may learn, with my progress per lesson. 403 COURSE_NOT_ENROLLED / 404 when I may not. */
-export function useLearnCourse(slug: string) {
+export function useLearnCourse(slug: string, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: learnKeys.course(slug),
+    enabled: options.enabled ?? true,
     queryFn: async () => unwrap(await api.GET("/v1/learn/courses/{slug}", { params: { path: { slug } } })),
   });
 }

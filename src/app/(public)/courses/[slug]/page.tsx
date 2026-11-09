@@ -6,6 +6,7 @@ import { RatingStars } from "@/components/rating-stars";
 import { CourseThumb, CurriculumList, LEVEL_LABELS, ReviewsList, formatDuration } from "@/features/catalog";
 import { getCourse, getCurriculum, getReviews } from "@/features/catalog/server";
 import type { CourseDetail } from "@/features/catalog";
+import { ReviewForm } from "@/features/reviews";
 import { env } from "@/lib/env";
 import { paiseToRupeeDecimal } from "@/lib/money/format";
 import { CourseCtaSlot } from "./course-cta-slot";
@@ -103,6 +104,7 @@ export default async function CoursePage({ params }: Props) {
           ) : reviews.value ? (
             <ReviewsList slug={course.slug} initial={reviews.value} />
           ) : null}
+          <ReviewForm slug={course.slug} />
         </section>
       </div>
 

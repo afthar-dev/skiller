@@ -96,6 +96,15 @@ const MESSAGES: Record<string, string> = {
   IDEMPOTENCY_IN_PROGRESS: "Your payment is still being set up. Wait a moment and try again.",
   COURSE_PAYMENT_REQUIRED: "This course has to be bought.",
   COURSE_OWN: "You author this course.",
+  COURSE_NOT_ENROLLED: "Enrol in this course to open its lessons.",
+  QUIZ_EMPTY: "This quiz has no questions yet.",
+  QUIZ_ANSWER_INVALID: "One of your answers is not valid. Reload the quiz and try again.",
+  QA_NOT_ALLOWED: "Enrol in this course to take part in the discussion.",
+  REVIEW_NOT_ALLOWED: "Only enrolled learners can review a course, and not their own.",
+  CERTIFICATE_NAME_SET: "The name on this certificate is already set.",
+  CERTIFICATE_NAME_INVALID: "Enter a name made of visible characters.",
+  CERTIFICATE_NAME_REQUIRED: "Set the name for this certificate first.",
+  CERTIFICATE_REVOKED: "This certificate has been revoked.",
 };
 
 const NOT_PURCHASABLE: Record<string, string> = {
@@ -111,6 +120,9 @@ export function friendlyMessage(error: unknown): string {
     const wait = (error.details as { retryAfterSec?: unknown } | null)?.retryAfterSec;
     if (error.code === "RATE_LIMITED" && typeof wait === "number" && wait > 0) {
       return `Too many attempts. Please try again in ${waitText(Math.ceil(wait))}.`;
+    }
+    if (error.code === "QUIZ_COOLDOWN") {
+      return typeof wait === "number" && wait > 0 ? `Wait ${waitText(Math.ceil(wait))} before trying this quiz again.` : "Wait a minute before trying this quiz again.";
     }
     if (error.code === "ITEM_NOT_PURCHASABLE") {
       const reason = (error.details as { reason?: unknown } | null)?.reason;
