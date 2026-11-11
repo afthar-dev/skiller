@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth";
 import { useLearnCourse } from "@/features/learn";
 import { ApiError, api, friendlyMessage, unwrap } from "@/lib/api";
+import { refreshCoursePage } from "./refresh-course";
 
 export const REVIEW_MAX = 2000;
 
@@ -28,8 +29,14 @@ function Editor({ slug, existing }: { slug: string; existing: Mine | null }) {
   const save = useMutation({
     mutationFn: async () =>
       unwrap(await api.PUT("/v1/courses/{slug}/reviews/mine", { params: { path: { slug } }, body: { rating, body: body.trim() ? body.trim() : null } })),
-    onSuccess: (review) => {
+    onSuccess: async (review) => {
       queryClient.setQueryData(mineKey(slug), review);
+      // The course page is cached on the server; expire it so the new rating and review show at once. Best effort: the review is already saved.
+      try {
+        await refreshCoursePage(slug);
+      } catch {
+        // The page catches up when the cache window ends.
+      }
       setSaved(true);
     },
     onError: (e) => setProblem(friendlyMessage(e)),
@@ -87,7 +94,7 @@ function Editor({ slug, existing }: { slug: string; existing: Mine | null }) {
           {problem}
         </p>
       )}
-      {saved && <p role="status" className="text-sm">Thanks, your review is saved. It shows on the course page shortly.</p>}
+      {saved && <p role="status" className="text-sm">Thanks, your review is saved. It shows on the course page.</p>}
       <Button type="submit" className="h-11 self-start" disabled={save.isPending}>
         {save.isPending ? "Saving" : hasReview ? "Update review" : "Post review"}
       </Button>

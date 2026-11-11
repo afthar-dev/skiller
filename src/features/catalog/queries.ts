@@ -7,7 +7,8 @@ import type { CourseCategory, CourseDetail, CoursePageOfSummaries, Curriculum, R
 
 export { PAGE_SIZE } from "./page-size";
 import { PAGE_SIZE } from "./page-size";
-export const courseTag = (slug: string) => `course:${slug}`;
+import { courseTag } from "./course-tag";
+export { courseTag };
 
 const slugPath = (slug: string) => encodeURIComponent(slug);
 

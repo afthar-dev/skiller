@@ -6,3 +6,4 @@ export { parseCatalogParams, toCatalogSearch } from "./filters";
 export type { CatalogQuery } from "./filters";
 export { LEVEL_LABELS, formatDuration } from "./types";
 export type { CourseDetail, CourseSummary, Curriculum, CurriculumLesson, CourseCategory, Review, ReviewsPage } from "./types";
+export { courseTag } from "./course-tag";

@@ -12,6 +12,9 @@ vi.mock("@/lib/api", async () => {
 const session = vi.hoisted(() => ({ status: "signedIn" }));
 vi.mock("@/features/auth", () => ({ useSession: () => ({ status: session.status }) }));
 
+const refresh = vi.hoisted(() => vi.fn<(slug: string) => Promise<void>>());
+vi.mock("./refresh-course", () => ({ refreshCoursePage: (slug: string) => refresh(slug) }));
+
 import { ReviewForm } from "./review-form";
 
 const ok = (data: unknown, status = 200) => ({ data, response: { status } });
@@ -33,6 +36,8 @@ const renderForm = () =>
 beforeEach(() => {
   get.mockReset();
   put.mockReset();
+  refresh.mockReset();
+  refresh.mockResolvedValue(undefined);
   session.status = "signedIn";
 });
 
@@ -115,5 +120,36 @@ describe("ReviewForm", () => {
     const visitor = renderForm();
     expect(visitor.container).toBeEmptyDOMElement();
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it("expires the course page's cache as soon as a review is posted or changed", async () => {
+    serve();
+    put.mockResolvedValue(mine());
+    renderForm();
+    await userEvent.click(await screen.findByRole("radio", { name: "4 stars" }));
+    await userEvent.click(screen.getByRole("button", { name: "Post review" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledWith("intro"));
+    await userEvent.click(screen.getByRole("button", { name: "Update review" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+  });
+
+  it("still confirms the save when the cache could not be expired", async () => {
+    serve();
+    put.mockResolvedValue(mine());
+    refresh.mockRejectedValue(new Error("boom"));
+    renderForm();
+    await userEvent.click(await screen.findByRole("radio", { name: "4 stars" }));
+    await userEvent.click(screen.getByRole("button", { name: "Post review" }));
+    expect(await screen.findByText(/review is saved/i)).toBeInTheDocument();
+  });
+
+  it("does not expire anything when the review is refused", async () => {
+    serve();
+    put.mockResolvedValue(failure(403, "REVIEW_NOT_ALLOWED"));
+    renderForm();
+    await userEvent.click(await screen.findByRole("radio", { name: "3 stars" }));
+    await userEvent.click(screen.getByRole("button", { name: "Post review" }));
+    await screen.findByRole("alert");
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
