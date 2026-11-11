@@ -89,7 +89,7 @@ test("dismissing Razorpay then paying again enrols once", async ({ page }) => {
   // The window was closed without paying: the sheet is back, ready to try again, with a note on where a payment would show.
   await expect(page.getByRole("dialog", { name: "Checkout" })).toBeVisible();
   await expect(payButton(page)).toBeEnabled();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveText(/appear in your Orders/);
   expect(checkout.opened).toHaveLength(1);
 
   await payButton(page).click();
