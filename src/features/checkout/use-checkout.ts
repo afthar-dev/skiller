@@ -17,8 +17,12 @@ export type CheckoutItem = { type: "COURSE"; id: string };
  * verifying   the payment was made; the app is confirming it with the server
  * success     paid
  * confirming  the payment was made but the server has not confirmed it within a minute; Orders will show it
+ * undeliverable  the payment was made but the course could not be unlocked; a refund follows and Orders shows it
+ *
+ * Once the Razorpay window has handed back a payment proof the attempt is over for Pay: it never returns to idle, so it can never
+ * open Razorpay on the same order again (a second capture is a double charge).
  */
-export type CheckoutState = "idle" | "starting" | "paying" | "verifying" | "success" | "confirming";
+export type CheckoutState = "idle" | "starting" | "paying" | "verifying" | "success" | "confirming" | "undeliverable";
 
 const POLL_EVERY_MS = 2000;
 const POLL_FOR_MS = 60_000;
@@ -88,6 +92,12 @@ export function useCheckout(item: CheckoutItem) {
         void queryClient.invalidateQueries({ queryKey: ["orders"] });
       };
 
+      const undeliverable = () => {
+        move("undeliverable");
+        if (live()) setError(new CheckoutError("Your payment went through, but the course could not be unlocked. The money will be refunded to you automatically."));
+      };
+      let proofSeen = false;
+
       setError(null);
       setState("starting");
       try {
@@ -115,32 +125,32 @@ export function useCheckout(item: CheckoutItem) {
         setState("paying");
         const proof = await openRazorpay(order, { name: prefillName, email: prefillEmail });
         if (proof === "dismissed") {
+          // The buyer may have approved on their phone (UPI) and closed the window before the handler fired: look before inviting Pay.
+          if (await orderIsPaid(order.orderId)) return succeed();
           move("idle");
+          if (live()) setError(new CheckoutError("If you completed the payment, it will appear in your Orders."));
           return;
         }
 
+        // The money may be taken from here on: this attempt never pays again.
+        proofSeen = true;
+        finished.current = true;
         setState("verifying");
         const outcome = await verify(order, proof);
         if (outcome === "paid") return succeed();
-        if (outcome === "undeliverable") {
-          move("idle");
-          if (live()) setError(new CheckoutError("Your payment went through, but the course could not be unlocked. The money will be refunded to you automatically."));
-          return;
-        }
+        if (outcome === "undeliverable") return undeliverable();
         // Not captured yet, or verify could not be reached twice: the order tells the truth.
-        const result = await waitForPayment(order.orderId, live);
+        const result = await waitForPayment(order, proof, live);
         if (result === "paid") succeed();
-        else if (result === "failed") {
-          move("idle");
-          if (live()) setError(new CheckoutError("The payment did not go through. You have not been charged. You can try again."));
-        } else if (result === "timeout") {
-          finished.current = true;
-          move("confirming");
-        }
+        else if (result === "undeliverable") undeliverable();
+        else if (result === "timeout") move("confirming");
       } catch (e) {
         if (live()) {
-          setError(e);
-          setState("idle");
+          if (proofSeen) move("confirming");
+          else {
+            setError(e);
+            setState("idle");
+          }
         }
       } finally {
         busy.current = false;
@@ -166,20 +176,25 @@ export function useCheckout(item: CheckoutItem) {
 
 type VerifyOutcome = "paid" | "pending" | "undeliverable";
 
+const verifyBody = (order: CheckoutStarted, proof: RazorpayResult) => ({
+  orderId: order.orderId,
+  razorpayOrderId: proof.razorpay_order_id,
+  razorpayPaymentId: proof.razorpay_payment_id,
+  signature: proof.razorpay_signature,
+});
+
+async function verifyOnce(order: CheckoutStarted, proof: RazorpayResult): Promise<VerifyOutcome> {
+  const result = await api.POST("/v1/checkout/verify", { body: verifyBody(order, proof) });
+  const data = unwrap(result);
+  if (result.response.status === 202) return "pending";
+  return data.fulfilment === "FAILED" ? "undeliverable" : "paid";
+}
+
 /** Verifies once more on a network error, with the same payload: verify is safe to repeat. */
 async function verify(order: CheckoutStarted, proof: RazorpayResult): Promise<VerifyOutcome> {
-  const body = {
-    orderId: order.orderId,
-    razorpayOrderId: proof.razorpay_order_id,
-    razorpayPaymentId: proof.razorpay_payment_id,
-    signature: proof.razorpay_signature,
-  };
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const result = await api.POST("/v1/checkout/verify", { body });
-      const data = unwrap(result);
-      if (result.response.status === 202) return "pending";
-      return data.fulfilment === "FAILED" ? "undeliverable" : "paid";
+      return await verifyOnce(order, proof);
     } catch (e) {
       if (!isTransient(e)) throw e;
     }
@@ -187,16 +202,36 @@ async function verify(order: CheckoutStarted, proof: RazorpayResult): Promise<Ve
   return "pending";
 }
 
-/** Polls the order every 2 s for up to 60 s. Network trouble while polling is not an answer: it just tries again. */
-async function waitForPayment(orderId: string, live: () => boolean): Promise<"paid" | "failed" | "timeout" | "stopped"> {
+async function orderIsPaid(orderId: string): Promise<boolean> {
+  try {
+    return unwrap(await api.GET("/v1/orders/{id}", { params: { path: { id: orderId } } })).status === "PAID";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Polls the order every 2 s for up to 60 s, after the payment was made. Network trouble while polling is not an answer: it just tries
+ * again. FAILED and EXPIRED are not final here: a declined attempt marks the order FAILED, and the buyer's retry in the same window can
+ * still be captured. So they mean "not yet" and verify is called again with the same payload (it fulfils on capture without waiting
+ * for the webhook) until the order is PAID or the minute is over.
+ */
+async function waitForPayment(
+  order: CheckoutStarted,
+  proof: RazorpayResult,
+  live: () => boolean,
+): Promise<"paid" | "undeliverable" | "timeout" | "stopped"> {
   const began = Date.now();
   while (live()) {
     await sleep(POLL_EVERY_MS);
     if (!live()) break;
     try {
-      const order = unwrap(await api.GET("/v1/orders/{id}", { params: { path: { id: orderId } } }));
-      if (order.status === "PAID") return "paid";
-      if (order.status === "FAILED" || order.status === "EXPIRED") return "failed";
+      const current = unwrap(await api.GET("/v1/orders/{id}", { params: { path: { id: order.orderId } } }));
+      if (current.status === "PAID") return "paid";
+      if (current.status === "FAILED" || current.status === "EXPIRED") {
+        const outcome = await verifyOnce(order, proof);
+        if (outcome !== "pending") return outcome;
+      }
     } catch {
       // Keep going until the minute is over.
     }

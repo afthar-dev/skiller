@@ -12,7 +12,7 @@ export type FakePayment = {
   order_id: string;
   amount: number;
   currency: string;
-  status: "authorized" | "captured" | "refunded";
+  status: "authorized" | "captured" | "refunded" | "failed";
   captured: boolean;
   method: string;
   amount_refunded: number;
@@ -49,6 +49,8 @@ const send = (res: ServerResponse, status: number, body: unknown) => res.writeHe
  *   POST /__pay      { razorpayOrderId, capture }  a customer paid the order: returns the proof the checkout window gives the app.
  *                    capture:false leaves the payment only "authorized", so the backend's verify answers 202.
  *   POST /__capture  { paymentId }                 the bank captured it: the payment.captured webhook is delivered to the backend.
+ *   POST /__fail    { razorpayOrderId }            a payment attempt on the order was declined: the payment.failed webhook is delivered, which
+ *                    sets the backend's order to FAILED (a later capture on the same Razorpay order still fulfils it).
  *   GET  /__orders                                  every order the backend created.
  * Refunds the backend creates are "processed" at once and the refund.processed webhook is delivered, as the real service does.
  */
@@ -142,6 +144,25 @@ export function startFakeRazorpay(port: number, apiUrl: string): Promise<Server>
       return send(res, 200, proof);
     }
 
+    if (req.method === "POST" && path === "/__fail") {
+      const order = orders.get(String(body.razorpayOrderId));
+      if (!order) return send(res, 404, { error: "unknown order" });
+      const declined: FakePayment = {
+        id: id("pay"),
+        order_id: order.id,
+        amount: order.amount,
+        currency: order.currency,
+        status: "failed",
+        captured: false,
+        method: "card",
+        amount_refunded: 0,
+        notes: order.notes,
+        created_at: Math.floor(Date.now() / 1000),
+      };
+      await deliver("payment.failed", { payment: { entity: declined } });
+      return send(res, 200, declined);
+    }
+
     if (req.method === "POST" && path === "/__capture") {
       const p = payments.get(String(body.paymentId));
       if (!p) return send(res, 404, { error: "unknown payment" });
@@ -168,6 +189,7 @@ async function control<T>(base: string, path: string, body?: unknown): Promise<T
 
 export const fakeRazorpay = (base: string) => ({
   pay: (razorpayOrderId: string, capture = true) => control<PaymentProof>(base, "/__pay", { razorpayOrderId, capture }),
+  decline: (razorpayOrderId: string) => control<FakePayment>(base, "/__fail", { razorpayOrderId }),
   capture: (paymentId: string) => control<FakePayment>(base, "/__capture", { paymentId }),
   orders: () => control<FakeOrder[]>(base, "/__orders"),
 });

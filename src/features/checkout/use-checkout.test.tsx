@@ -145,17 +145,115 @@ describe("useCheckout", () => {
     expect(checkoutCalls()).toHaveLength(1);
   });
 
-  it("on Razorpay dismiss returns to the sheet without calling verify", async () => {
+  it("after a payment proof a FAILED order is 'not yet': it verifies again with the same payload, shows no 'not charged' and never pays twice", async () => {
+    vi.useFakeTimers();
+    let verifies = 0;
+    post.mockImplementation(async (path: string) => {
+      if (path === "/v1/checkout") return created;
+      verifies++;
+      // Authorized, not yet captured, for the first three calls; then captured.
+      return verifies <= 3 ? verified(202, { orderId: "o1", status: "FAILED" }) : verified(200);
+    });
+    openRazorpay.mockResolvedValue(proof);
+    // A declined card made the webhook fail the order; the retry in the same window then paid.
+    get.mockResolvedValueOnce(order("FAILED")).mockResolvedValueOnce(order("FAILED")).mockResolvedValueOnce(order("EXPIRED")).mockResolvedValue(order("PAID"));
+    const { result } = setup();
+    let done!: Promise<void>;
+    act(() => {
+      done = result.current.start();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(2_100));
+    // First poll saw FAILED: still verifying, no error, no way to pay again.
+    expect(result.current.state).toBe("verifying");
+    expect(result.current.error).toBeNull();
+    await act(() => result.current.start());
+    expect(checkoutCalls()).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    await act(() => done);
+    expect(result.current.error).toBeNull();
+    expect(result.current.state).toBe("success");
+    expect(openRazorpay).toHaveBeenCalledTimes(1);
+    expect(checkoutCalls()).toHaveLength(1);
+    const calls = verifyCalls();
+    expect(calls.length).toBeGreaterThan(1);
+    for (const c of calls) expect(c[1]).toEqual(calls[0][1]);
+  });
+
+  it("a verify that finally captures ends the wait with success even if the order read still says FAILED", async () => {
+    vi.useFakeTimers();
+    let verifies = 0;
+    post.mockImplementation(async (path: string) => {
+      if (path === "/v1/checkout") return created;
+      return ++verifies < 3 ? verified(202, { orderId: "o1", status: "FAILED" }) : verified(200);
+    });
+    openRazorpay.mockResolvedValue(proof);
+    get.mockResolvedValue(order("FAILED"));
+    const { result } = setup();
+    let done!: Promise<void>;
+    act(() => {
+      done = result.current.start();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(8_000));
+    await act(() => done);
+    expect(result.current.state).toBe("success");
+    expect(result.current.error).toBeNull();
+  });
+
+  it("an order that stays FAILED for the whole minute ends in 'confirming', not an error, and Pay stays shut", async () => {
+    vi.useFakeTimers();
+    post.mockImplementation(async (path: string) => (path === "/v1/checkout" ? created : verified(202, { orderId: "o1", status: "FAILED" })));
+    openRazorpay.mockResolvedValue(proof);
+    get.mockResolvedValue(order("FAILED"));
+    const { result } = setup();
+    let done!: Promise<void>;
+    act(() => {
+      done = result.current.start();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(65_000));
+    await act(() => done);
+    expect(result.current.state).toBe("confirming");
+    expect(result.current.error).toBeNull();
+    expect(verifyCalls().length).toBeGreaterThan(5);
+    await act(() => result.current.start());
+    expect(checkoutCalls()).toHaveLength(1);
+    expect(openRazorpay).toHaveBeenCalledTimes(1);
+  });
+
+  it("on Razorpay dismiss checks the order once, returns to the sheet without calling verify and says where a payment would show", async () => {
     post.mockResolvedValue(created);
     openRazorpay.mockResolvedValue("dismissed");
+    get.mockResolvedValue(order("CREATED"));
     const { result } = setup();
     await act(() => result.current.start());
     expect(result.current.state).toBe("idle");
-    expect(result.current.error).toBeNull();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect((result.current.error as Error).message).toMatch(/Orders/);
     expect(verifyCalls()).toHaveLength(0);
     // Paying again is the same order, not a second one.
     await act(() => result.current.start());
     expect(keyOf(0)).toBe(keyOf(1));
+  });
+
+  it("on Razorpay dismiss goes to success when the order is already paid (closed the window after approving on the phone)", async () => {
+    post.mockResolvedValue(created);
+    openRazorpay.mockResolvedValue("dismissed");
+    get.mockResolvedValue(order("PAID"));
+    const { result } = setup();
+    await act(() => result.current.start());
+    expect(result.current.state).toBe("success");
+    expect(result.current.error).toBeNull();
+    await act(() => result.current.start());
+    expect(checkoutCalls()).toHaveLength(1);
+  });
+
+  it("on Razorpay dismiss still returns to the sheet when the order cannot be read", async () => {
+    post.mockResolvedValue(created);
+    openRazorpay.mockResolvedValue("dismissed");
+    get.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = setup();
+    await act(() => result.current.start());
+    expect(result.current.state).toBe("idle");
+    expect(result.current.error).toBeTruthy();
   });
 
   it("retries verify once on a network error with the same payload", async () => {
@@ -224,15 +322,28 @@ describe("useCheckout", () => {
     expect(keyOf(0)).not.toBe(keyOf(1));
   });
 
-  it("reports a payment the seller could not deliver instead of success", async () => {
+  it("reports a payment the seller could not deliver instead of success, and Pay does not open Razorpay again", async () => {
     post.mockImplementation(async (path: string) =>
       path === "/v1/checkout" ? created : verified(200, { orderId: "o1", status: "PAID", fulfilment: "FAILED" }),
     );
     openRazorpay.mockResolvedValue(proof);
     const { result } = setup();
     await act(() => result.current.start());
-    expect(result.current.state).toBe("idle");
+    expect(result.current.state).toBe("undeliverable");
     expect((result.current.error as Error).message).toMatch(/refund/i);
+    await act(() => result.current.start());
+    expect(checkoutCalls()).toHaveLength(1);
+    expect(openRazorpay).toHaveBeenCalledTimes(1);
+  });
+
+  it("an error after the payment was made means confirming, never an invitation to pay again", async () => {
+    post.mockImplementation(async (path: string) => (path === "/v1/checkout" ? created : apiFailure(400, "BAD_SIGNATURE")));
+    openRazorpay.mockResolvedValue(proof);
+    const { result } = setup();
+    await act(() => result.current.start());
+    expect(result.current.state).toBe("confirming");
+    await act(() => result.current.start());
+    expect(openRazorpay).toHaveBeenCalledTimes(1);
   });
 
   it("reports a failure to load the payment window and allows another try with the same key", async () => {

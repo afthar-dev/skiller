@@ -26,11 +26,13 @@ export async function fakeCheckout(page: Page, outcomes: Outcome[] = []) {
   const opened: { orderId: string; amount: number; key: string }[] = [];
   const payments: { paymentId: string; orderId: string }[] = [];
   let delayMs = 0;
+  let gate: Promise<void> | null = null;
   const razorpay = fakeRazorpay(urls.razorpay);
 
   await page.exposeFunction("__e2eRazorpay", async (request: { orderId: string; amount: number; key: string }) => {
     opened.push(request);
     if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+    if (gate) await gate;
     const outcome = script.shift() ?? "pay";
     if (outcome === "dismiss") return "dismiss";
     const proof = await razorpay.pay(request.orderId, outcome === "pay");
@@ -45,6 +47,12 @@ export async function fakeCheckout(page: Page, outcomes: Outcome[] = []) {
     /** Outcomes for the windows still to open. */
     queue: (...next: Outcome[]) => script.push(...next),
     /** Makes the stand-in window take this long to answer, like a customer thinking. */
+    /** Holds the next window answers until the returned function is called, like a customer who is still in the window. */
+    hold: () => {
+      let release!: () => void;
+      gate = new Promise<void>((r) => (release = () => ((gate = null), r())));
+      return release;
+    },
     slow: (ms: number) => {
       delayMs = ms;
     },

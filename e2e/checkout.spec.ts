@@ -160,6 +160,38 @@ test("verify returning 202 shows confirming, then Orders shows paid", async ({ p
   await expect(page.getByRole("link", { name: course.title })).toBeVisible();
 });
 
+test("a declined attempt then a payment that is not captured yet does not say 'not charged' and never opens Razorpay twice", async ({ page }) => {
+  const course = await seedPublishedCourse({ price: "29900", lessons: ["article"] });
+  const checkout = await fakeCheckout(page, ["pay-uncaptured"]);
+  const razorpay = fakeRazorpay(urls.razorpay);
+  await signUpTo(page, `/courses/${course.slug}`);
+  const token = trackToken(page);
+  const release = checkout.hold();
+
+  await openSheet(page);
+  await payButton(page).click();
+  await expect.poll(() => checkout.opened.length).toBe(1);
+  // The card is declined inside the window: Razorpay's payment.failed webhook sets the order to FAILED.
+  await razorpay.decline(checkout.opened[0].orderId);
+  await expect.poll(async () => (await asMember(page, token, "/v1/orders")).items[0]?.status, { timeout: 30_000 }).toBe("FAILED");
+  // The buyer retries in the same window and the payment is authorized, not yet captured.
+  release();
+  await expect.poll(() => checkout.payments.length).toBe(1);
+  await expect(page.getByText("Confirming your payment")).toBeVisible();
+  // Let the app poll the FAILED order a few times: it must keep verifying, not fall back to a payable sheet.
+  await page.waitForTimeout(5_000);
+  await expect(page.getByText(/not been charged/i)).toHaveCount(0);
+  await expect(payButton(page)).toHaveCount(0);
+
+  // Now the bank captures it: the course unlocks and the success page opens.
+  await razorpay.capture(checkout.payments[0].paymentId);
+  await expect(page.getByRole("heading", { name: "Payment received" })).toBeVisible({ timeout: 40_000 });
+  expect(checkout.opened).toHaveLength(1);
+  const orders = await asMember(page, token, "/v1/orders");
+  expect(orders.items).toHaveLength(1);
+  expect(orders.items[0].status).toBe("PAID");
+});
+
 test("free course enrols without checkout", async ({ page }) => {
   const course = await seedPublishedCourse({ price: "0", lessons: ["article"] });
   const checkout = await fakeCheckout(page);

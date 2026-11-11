@@ -156,7 +156,7 @@ export function CourseCta({ course }: { course: Course }) {
       <div className={row}>
         {price}
         <Button className={button} onClick={() => setSheetOpen(true)}>
-          {checkout.state === "confirming" ? "Confirming payment" : "Buy course"}
+          {checkout.state === "confirming" ? "Confirming payment" : checkout.state === "undeliverable" ? "Refund on its way" : "Buy course"}
         </Button>
       </div>
       <CheckoutSheet

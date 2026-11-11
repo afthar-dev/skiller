@@ -46,7 +46,16 @@ export function CheckoutSheet({ open, onOpenChange, course, checkout }: Props) {
           <SheetDescription>{course.title}</SheetDescription>
         </SheetHeader>
 
-        {state === "confirming" ? (
+        {state === "undeliverable" ? (
+          <div className="flex flex-col gap-3 px-4 pb-4">
+            <p role="alert" className="font-semibold">
+              {error !== null ? checkoutMessage(error) : "Your payment went through, but the course could not be unlocked."}
+            </p>
+            <Button asChild className="h-11">
+              <Link href="/settings/orders">See your orders</Link>
+            </Button>
+          </div>
+        ) : state === "confirming" ? (
           <div className="flex flex-col gap-3 px-4 pb-4">
             <p className="font-semibold">Payment received, confirming</p>
             <p className="text-sm text-muted-foreground">
