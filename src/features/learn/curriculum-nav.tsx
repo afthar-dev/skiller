@@ -49,7 +49,7 @@ export function CurriculumNav({
                     )}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{lesson.title}</span>
-                      <span className="flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                      <span className="flex items-center gap-1 text-xs font-normal text-foreground/70">
                         {ICONS[lesson.type]}
                         {TYPE_LABELS[lesson.type]}
                         {lesson.durationSec ? ` · ${formatDuration(lesson.durationSec)}` : ""}
