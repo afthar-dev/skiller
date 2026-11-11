@@ -69,6 +69,14 @@ function mount() {
   };
 }
 
+// findByText resolves from a DOM mutation, which can fire before React has run the provider's passive effects (the ones that copy the
+// status and path into refs the session-lost and sign-out handlers read). Under load that gap is wide enough to make the handler see
+// "loading" and ignore the event. Flushing the pending effects here makes the order deterministic instead of timing-dependent.
+async function shownAndSettled() {
+  await screen.findByText("private page");
+  await act(async () => {});
+}
+
 beforeEach(() => {
   replace.mockReset();
   refresh.mockReset();
@@ -98,7 +106,7 @@ describe("RequireAuth", () => {
     refresh.mockResolvedValue("tok");
     get.mockResolvedValue({ data: me, response: { status: 200 } });
     const { goTo } = mount();
-    await screen.findByText("private page");
+    await shownAndSettled();
     act(() => lostCb?.());
     // The provider's own redirect, with its message, is the only one while still on the page it was lost on.
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
@@ -114,7 +122,7 @@ describe("RequireAuth", () => {
     get.mockResolvedValue({ data: me, response: { status: 200 } });
     post.mockResolvedValue({ response: { status: 204 } });
     const { goTo } = mount();
-    await screen.findByText("private page");
+    await shownAndSettled();
     act(() => screen.getByText("out").click());
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     replace.mockClear();
