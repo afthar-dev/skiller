@@ -32,4 +32,11 @@ describe("renderMarkdown", () => {
   it("does not turn bare urls into links", () => {
     expect(renderMarkdown("see https://a.example now")).not.toContain("<a ");
   });
+  it("renders a rejected link as its label alone, with nothing left over and no anchor", () => {
+    expect(renderMarkdown("[x](javascript:alert(1))")).toBe("<p>x</p>\n");
+    expect(renderMarkdown("see [bad link](javascript:alert(1)) now")).toBe("<p>see bad link now</p>\n");
+    expect(renderMarkdown("[a](data:text/html,(x)(y)) and [b](vbscript:evil)")).toBe("<p>a and b</p>\n");
+    expect(renderMarkdown("[**bold** label](javascript:void(0))")).not.toContain("<a");
+    expect(renderMarkdown("[x](javascript:alert(1))")).not.toContain(")");
+  });
 });
