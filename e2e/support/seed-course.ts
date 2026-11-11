@@ -11,6 +11,8 @@ export type SeedOptions = {
   lessons: LessonKind[];
   /** How many of the first lessons are free previews. */
   freePreview?: number;
+  /** Markdown for the article lessons instead of the default text. */
+  articleBody?: string;
   /** A word that appears in the title (and so in search); a unique one is made when left out. */
   word?: string;
 };
@@ -117,7 +119,7 @@ export async function seedPublishedCourse(options: SeedOptions): Promise<SeededC
               type: kind === "article" ? "ARTICLE" : "QUIZ",
               isFreePreview: i < (options.freePreview ?? 0),
               isRequired: true,
-              ...(kind === "article" ? { articleBody: `# ${lessonTitle} heading\n\nThis is the **text** of ${lessonTitle}.` } : {}),
+              ...(kind === "article" ? { articleBody: options.articleBody ?? `# ${lessonTitle} heading\n\nThis is the **text** of ${lessonTitle}.` } : {}),
             },
           }),
           `add lesson ${lessonTitle}`,

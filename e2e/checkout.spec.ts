@@ -104,11 +104,38 @@ test("dismissing Razorpay then paying again enrols once", async ({ page }) => {
   expect((await asMember(page, token, "/v1/me/learning")).items).toHaveLength(1);
 });
 
+test("a dropped connection during verify is retried and enrols once", async ({ page }) => {
+  const course = await seedPublishedCourse({ price: "29900", lessons: ["article"] });
+  const checkout = await fakeCheckout(page);
+  await signUpTo(page, `/courses/${course.slug}`);
+  const token = trackToken(page);
+
+  // The first verify never gets an answer (the phone went into a tunnel); the app sends the same proof again.
+  const proofs: string[] = [];
+  await page.route("**/v1/checkout/verify", async (route) => {
+    proofs.push(route.request().postData() ?? "");
+    if (proofs.length === 1) return route.abort("connectionreset");
+    return route.continue();
+  });
+  await openSheet(page);
+  await payButton(page).click();
+  await expect(page.getByRole("heading", { name: "Payment received" })).toBeVisible({ timeout: 30_000 });
+
+  expect(proofs).toHaveLength(2);
+  expect(proofs[1]).toBe(proofs[0]);
+  expect(checkout.opened).toHaveLength(1);
+  const orders = await asMember(page, token, "/v1/orders");
+  expect(orders.items).toHaveLength(1);
+  expect(orders.items[0].status).toBe("PAID");
+  expect((await asMember(page, token, "/v1/me/learning")).items).toHaveLength(1);
+});
+
 test("verify returning 202 shows confirming, then Orders shows paid", async ({ page }) => {
   const course = await seedPublishedCourse({ price: "29900", lessons: ["article"] });
   const checkout = await fakeCheckout(page, ["pay-uncaptured"]);
   const razorpay = fakeRazorpay(urls.razorpay);
   await signUpTo(page, `/courses/${course.slug}`);
+  const token = trackToken(page);
   // The app polls the order for a minute; the page's clock jumps over that minute.
   await page.clock.install();
 
@@ -125,6 +152,8 @@ test("verify returning 202 shows confirming, then Orders shows paid", async ({ p
 
   // Later the bank captures the payment; Razorpay's webhook is what pays the order.
   await razorpay.capture(checkout.payments[0].paymentId);
+  // The webhook is queued and handled by the worker a moment later; the orders list is read once when the page opens.
+  await expect.poll(async () => (await asMember(page, token, "/v1/orders")).items[0].status, { timeout: 30_000 }).toBe("PAID");
   await page.goto("/settings/orders");
   await expect(page.getByText("Paid", { exact: true })).toBeVisible({ timeout: 20_000 });
   await page.goto("/learning");

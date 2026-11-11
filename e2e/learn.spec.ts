@@ -74,6 +74,24 @@ test("a wrong quiz answer does not pass, and the next try has to wait", async ({
   await expect(page.getByText("You passed")).toHaveCount(0);
 });
 
+test("article Markdown renders below the page heading, with links that open safely", async ({ page }) => {
+  // The API refuses raw html and unsafe links when the author saves, so what reaches a learner is already clean; the page still must not
+  // add a second h1 for the author's "#", and must open outside links without handing over the page.
+  const articleBody = ["# Author title", "", "Some **text** and a [safe link](https://example.com/page).", "", "## Sub heading"].join("\n");
+  const course = await seedPublishedCourse({ price: "0", lessons: ["article"], articleBody });
+  await signUpTo(page, `/courses/${course.slug}`);
+  await enrolAndStart(page, course);
+
+  const article = page.locator("main article");
+  await expect(article.getByRole("heading", { level: 2, name: "Author title" })).toBeVisible();
+  await expect(article.getByRole("heading", { level: 3, name: "Sub heading" })).toBeVisible();
+  await expect(page.locator("main h1")).toHaveCount(1);
+  const safe = article.getByRole("link", { name: "safe link" });
+  await expect(safe).toHaveAttribute("href", "https://example.com/page");
+  await expect(safe).toHaveAttribute("target", "_blank");
+  await expect(safe).toHaveAttribute("rel", /noopener/);
+});
+
 test("review and Q&A post as plain text", async ({ page }) => {
   const course = await seedPublishedCourse({ price: "0", lessons: ["article"] });
   await signUpTo(page, `/courses/${course.slug}`, "Plain Text Fan");
