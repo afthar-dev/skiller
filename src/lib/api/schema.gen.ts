@@ -643,7 +643,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Signed HLS manifest URL for a private lesson video (token valid 10 minutes; re-call to refresh) */
+        /** Signed HLS manifest URL for a private lesson video (token valid 10 minutes; re-call to refresh). Works signed out for the video of a free-preview lesson of a published course (60 per hour per address); everything else needs a token */
         get: operations["Media_playbackGrant"];
         put?: never;
         post?: never;
@@ -2312,7 +2312,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A lesson's content: article text, the video asset id for playback, a 5-minute resource download. Free-preview lessons are open to anyone */
+        /** A lesson's content: article text, the video asset id for playback, a 5-minute resource download. Free-preview lessons of a published course are open to anyone, signed in or not (signed out: 60 reads per minute per address; any other lesson needs a token and enrolment) */
         get: operations["Learn_lesson"];
         put?: never;
         post?: never;
@@ -5774,7 +5774,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Missing, invalid or expired access token. */
+            /** @description A token was sent but it is invalid, expired or revoked (no token at all is fine). */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11367,7 +11367,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Missing, invalid or expired access token. */
+            /** @description A token was sent but it is invalid, expired or revoked (no token at all is fine). */
             401: {
                 headers: {
                     [name: string]: unknown;
