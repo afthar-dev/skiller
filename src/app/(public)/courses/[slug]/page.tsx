@@ -79,7 +79,7 @@ export default async function CoursePage({ params }: Props) {
           <h2 id="about-heading" className="mb-3 font-display text-xl font-bold">
             About this course
           </h2>
-          <Markdown source={course.description} />
+          <Markdown source={course.description} headingStart={3} />
         </section>
 
         <section aria-labelledby="curriculum-heading">

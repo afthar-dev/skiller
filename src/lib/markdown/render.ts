@@ -44,7 +44,25 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   return defaultLinkOpen(tokens, idx, options, env, self);
 };
 
-/** Markdown to safe HTML: no raw html, no auto-linking, only http(s)/mailto/tel/relative links. */
-export function renderMarkdown(src: string): string {
-  return md.render(src);
+// An author's "# Title" must not become a second h1 of the page, or a heading above the section it sits in: headings are moved down so
+// the biggest one an author can write is the level the caller names (`headingStart`, default 1 = as written). Never below h6.
+const headingTag = (tag: string, start: number) => `h${Math.min(6, Number(tag.slice(1)) + start - 1)}`;
+for (const rule of ["heading_open", "heading_close"] as const) {
+  md.renderer.rules[rule] = (tokens, idx, options, env, self) => {
+    const start = Number((env as { headingStart?: number } | undefined)?.headingStart ?? 1);
+    const token = tokens[idx];
+    const original = token.tag;
+    token.tag = headingTag(original, start);
+    const html = self.renderToken(tokens, idx, options);
+    token.tag = original;
+    return html;
+  };
+}
+
+/**
+ * Markdown to safe HTML: no raw html, no auto-linking, only http(s)/mailto/tel/relative links.
+ * `headingStart` is the heading level an author's "#" becomes (2 under the page's h1, 3 under a section's h2).
+ */
+export function renderMarkdown(src: string, options: { headingStart?: number } = {}): string {
+  return md.render(src, { headingStart: options.headingStart ?? 1 });
 }

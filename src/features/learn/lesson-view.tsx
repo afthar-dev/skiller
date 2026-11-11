@@ -5,12 +5,14 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useRef } from "react";
 import { Empty, ErrorState, Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
+import { ApiError } from "@/lib/api";
 import { isNoAccess } from "./access";
 import { ArticleLesson } from "./article-lesson";
 import { NoCourseAccess } from "./no-course-access";
 import { nextLesson, previousLesson } from "./next-lesson";
 import { useLearnCourse, useLesson, useRefreshProgress } from "./queries";
 import { QaThread } from "./qa-thread";
+import { SignInPrompt } from "./sign-in-prompt";
 import { QuizView } from "./quiz-view";
 import { ResourceLesson } from "./resource-lesson";
 import type { LessonContent, LessonRef } from "./types";
@@ -68,14 +70,19 @@ function StepLink({ slug, lesson, direction }: { slug: string; lesson: LessonRef
 
 /**
  * One lesson: its content by type, and the way on to the previous and next lessons of the course. With `preview` (a free-preview
- * lesson opened from the course page) there is no course outline and nothing is tracked.
+ * lesson opened from the course page) there is no course outline and nothing is tracked. `visitor` is a person with no session.
  */
-export function LessonView({ slug, lessonId, preview = false }: { slug: string; lessonId: string; preview?: boolean }) {
+export function LessonView({ slug, lessonId, preview = false, visitor = false }: { slug: string; lessonId: string; preview?: boolean; visitor?: boolean }) {
   const lesson = useLesson(lessonId);
-  const course = useLearnCourse(slug);
+  // A preview has no course outline (and a visitor has no right to one).
+  const course = useLearnCourse(slug, { enabled: !preview });
 
   if (lesson.isPending) return <Loading label="Loading the lesson" />;
   if (lesson.isError) {
+    // A visitor (no session) who opened a lesson that is not a free preview: the API says 401 or 403, and either way the answer is to sign in.
+    if (lesson.error instanceof ApiError && (lesson.error.status === 401 || (visitor && lesson.error.status === 403))) {
+      return <SignInPrompt next={preview ? `/courses/${slug}/preview/${lessonId}` : `/learn/${slug}/lessons/${lessonId}`} />;
+    }
     return isNoAccess(lesson.error) ? <NoCourseAccess slug={slug} /> : <ErrorState error={lesson.error} onRetry={() => void lesson.refetch()} />;
   }
   const content = lesson.data;

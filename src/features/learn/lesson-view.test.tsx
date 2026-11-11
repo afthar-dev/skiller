@@ -49,7 +49,7 @@ const tree = {
   ],
 };
 
-const renderView = (props: { preview?: boolean } = {}) =>
+const renderView = (props: { preview?: boolean; visitor?: boolean } = {}) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <LessonView slug="intro" lessonId="l2" {...props} />
@@ -67,6 +67,19 @@ describe("LessonView", () => {
     renderView();
     expect(await screen.findByText(/don't have access/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to the course page" })).toHaveAttribute("href", "/courses/intro");
+  });
+
+  it("asks a visitor to sign in when a lesson that is not a free preview answers 401, and comes back to it afterwards", async () => {
+    get.mockResolvedValue(failure(401, "UNAUTHENTICATED"));
+    renderView({ preview: true });
+    expect(await screen.findByRole("heading", { name: "Sign in to open this lesson" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?next=%2Fcourses%2Fintro%2Fpreview%2Fl2");
+  });
+
+  it("asks a visitor to sign in when the API refuses a lesson that is not a free preview with 403", async () => {
+    get.mockResolvedValue(failure(403, "COURSE_NOT_ENROLLED"));
+    renderView({ preview: true, visitor: true });
+    expect(await screen.findByRole("heading", { name: "Sign in to open this lesson" })).toBeInTheDocument();
   });
 
   it("shows an error with Retry for a server failure", async () => {
@@ -92,5 +105,7 @@ describe("LessonView", () => {
     expect(await screen.findByRole("heading", { name: "Second" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Next lesson/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mark complete" })).not.toBeInTheDocument();
+    // A visitor has no right to the course outline, so a preview never asks for it.
+    expect(get).not.toHaveBeenCalledWith("/v1/learn/courses/{slug}", expect.anything());
   });
 });

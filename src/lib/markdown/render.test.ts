@@ -8,6 +8,11 @@ describe("renderMarkdown", () => {
     expect(html).toContain("<strong>bold</strong>");
     expect(html).toContain("<li>a</li>");
   });
+  it("moves headings down so an author's # is never a second h1", () => {
+    expect(renderMarkdown("# One\n\n## Two", { headingStart: 2 })).toBe("<h2>One</h2>\n<h3>Two</h3>\n");
+    expect(renderMarkdown("# One", { headingStart: 3 })).toBe("<h3>One</h3>\n");
+    expect(renderMarkdown("###### Six", { headingStart: 3 })).toBe("<h6>Six</h6>\n");
+  });
   it("drops javascript: and other unsafe schemes", () => {
     expect(renderMarkdown("[x](javascript:alert(1))")).not.toContain("javascript:");
     expect(renderMarkdown("[x](data:text/html;base64,AAAA)")).not.toContain("data:");
