@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const publicFetch = vi.fn();
-vi.mock("@/lib/api/server", () => ({ publicFetch: (...a: unknown[]) => publicFetch(...a), visitorIp: async () => undefined }));
+vi.mock("@/lib/api/server", () => ({ publicFetch: (...a: unknown[]) => publicFetch(...a), visitorIp: async () => "203.0.113.9" }));
 const notFound = vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
 });
@@ -43,6 +43,12 @@ describe("certificate verify page", () => {
     publicFetch.mockResolvedValue(certificate);
     await CertificatePage(props("ABCD2345"));
     expect(publicFetch).toHaveBeenCalledWith("/v1/certificates/ABCD2345", expect.objectContaining({ tags: ["certificate:ABCD2345"] }));
+  });
+
+  it("is never cached, so a certificate revoked by a refund stops verifying at once, and names the visitor for the API's per-IP limit", async () => {
+    publicFetch.mockResolvedValue(certificate);
+    await CertificatePage(props("ABCD2345"));
+    expect(publicFetch).toHaveBeenCalledWith("/v1/certificates/ABCD2345", expect.objectContaining({ revalidate: 0, clientIp: "203.0.113.9" }));
   });
 
   it("says Revoked for a revoked certificate", async () => {

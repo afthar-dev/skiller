@@ -2,16 +2,24 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { BadgeCheck, ShieldAlert } from "lucide-react";
-import { publicFetch } from "@/lib/api/server";
+import { publicFetch, visitorIp } from "@/lib/api/server";
 import type { paths } from "@/lib/api";
 
 type Verified = paths["/v1/certificates/{code}"]["get"]["responses"][200]["content"]["application/json"];
 
 type Props = { params: Promise<{ code: string }> };
 
-/** What the code proves: cached 60 s, tagged, null for an unknown code. One read serves the metadata and the page. */
-const getCertificate = cache((code: string) =>
-  publicFetch<Verified>(`/v1/certificates/${encodeURIComponent(code)}`, { tags: [`certificate:${code}`] }),
+/**
+ * What the code proves, null for an unknown code. Never cached (the API answers no-store): a certificate revoked by a refund must stop
+ * verifying at once. The visitor's address goes along so the API's per-IP limit applies to the visitor, not to this server. One read
+ * serves the metadata and the page.
+ */
+const getCertificate = cache(async (code: string) =>
+  publicFetch<Verified>(`/v1/certificates/${encodeURIComponent(code)}`, {
+    revalidate: 0,
+    tags: [`certificate:${code}`],
+    clientIp: await visitorIp(),
+  }),
 );
 
 const formatDate = (iso: string) =>
