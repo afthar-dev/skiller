@@ -1,9 +1,19 @@
+import { adminLock } from "./support/admin";
 import { apiMember } from "./support/api";
 import { SUPER_ADMIN_EMAIL, urls } from "./support/ports";
 import { codeAfter, enterCode, expect, mailCount, randomIp, signIn, test, trackToken } from "./support/test";
 
 // Both tests act as the one seeded super admin, so they run in order on one worker: side by side they would read each other's emailed codes.
 test.describe.configure({ mode: "serial" });
+
+// The course and refund flows also act as this admin and read the same mailbox for codes, so every test here holds the same lock they use.
+let releaseAdmin: (() => void) | undefined;
+test.beforeEach(async () => {
+  releaseAdmin = await adminLock();
+});
+test.afterEach(() => {
+  releaseAdmin?.();
+});
 
 // The access token of the admin session that has just passed step-up. The second test reuses it while the five-minute window is open.
 let adminToken = "";

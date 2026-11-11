@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import type { APIRequestContext, PlaywrightWorkerArgs } from "@playwright/test";
 
-type Playwright = PlaywrightWorkerArgs["playwright"];
+/** The `playwright` worker fixture, or just `{ request }` imported from @playwright/test (for helpers that run outside a test body). */
+type Playwright = Pick<PlaywrightWorkerArgs["playwright"], "request">;
 import { codeAfter, mailCount, uniqueEmail } from "./mail";
 import { urls } from "./ports";
 import { randomIp } from "./test";

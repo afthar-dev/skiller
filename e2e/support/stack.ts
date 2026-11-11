@@ -1,7 +1,8 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { resolve } from "node:path";
+import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, startFakeRazorpay } from "./fake-razorpay";
 import { startFakeResend } from "./fake-resend";
 import { ports, SUPER_ADMIN_EMAIL, urls } from "./ports";
 
@@ -11,6 +12,8 @@ const logDir = resolve(root, "test-results/stack");
 const isWindows = process.platform === "win32";
 
 const secret = "e2e-secret-e2e-secret-e2e-secret-0123456789";
+// The same value on both sides: it is how the API knows a request comes from the web server (and which visitor it is for).
+const ssrSecret = "e2e-ssr-secret-e2e-ssr-secret-0123456789";
 const dbUrl = `postgresql://skiller:skiller@localhost:${ports.pg}/skiller`;
 
 const backendEnv: NodeJS.ProcessEnv = {
@@ -37,10 +40,12 @@ const backendEnv: NodeJS.ProcessEnv = {
   RESEND_FROM_ADDRESS: "Skiller <no-reply@skiller.test>",
   RESEND_WEBHOOK_SECRET: "whsec_dGVzdHNlY3JldA==",
   RESEND_BASE_URL: urls.resend,
-  // Dummy values: nothing in these flows calls Razorpay.
-  RAZORPAY_KEY_ID: "rzp_test_e2e",
-  RAZORPAY_KEY_SECRET: "e2e-key-secret",
-  RAZORPAY_WEBHOOK_SECRET: "e2e-webhook-secret",
+  // Razorpay is the fake in fake-razorpay.ts; the key and webhook secret are the ones it signs with.
+  RAZORPAY_KEY_ID,
+  RAZORPAY_KEY_SECRET,
+  RAZORPAY_WEBHOOK_SECRET,
+  RAZORPAY_BASE_URL: `${urls.razorpay}/v1`,
+  SSR_SHARED_SECRET: ssrSecret,
   RAZORPAYX_ACCOUNT_NUMBER: "2323230000000001",
   RAZORPAYX_WEBHOOK_SECRET: "e2e-webhook-secret-x",
   SUPER_ADMIN_EMAIL,
@@ -56,11 +61,27 @@ const webEnv: NodeJS.ProcessEnv = {
   NEXT_PUBLIC_SITE_URL: urls.web,
   // Only this build exposes the test hook for the step-up flow; ordinary builds never set it.
   NEXT_PUBLIC_E2E_HOOKS: "1",
+  SSR_SHARED_SECRET: ssrSecret,
   E2E_DIST_DIR: ".next-e2e",
 };
 
+const BUCKETS_SCRIPT = `
+// Run from the backend directory, which has the S3 client.
+const { S3Client, CreateBucketCommand, PutBucketPolicyCommand } = require(require.resolve("@aws-sdk/client-s3", { paths: [process.cwd()] }));
+const s3 = new S3Client({ region: "auto", endpoint: process.env.R2_ENDPOINT, forcePathStyle: true, credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY } });
+(async () => {
+  for (const Bucket of [process.env.R2_PUBLIC_BUCKET, process.env.R2_PRIVATE_BUCKET]) {
+    try { await s3.send(new CreateBucketCommand({ Bucket })); } catch (e) { if (!/BucketAlready/.test(e.name)) throw e; }
+  }
+  const Bucket = process.env.R2_PUBLIC_BUCKET;
+  const Policy = JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: "*", Action: ["s3:GetObject"], Resource: ["arn:aws:s3:::" + Bucket + "/*"] }] });
+  await s3.send(new PutBucketPolicyCommand({ Bucket, Policy }));
+})().catch((e) => { console.error(e); process.exit(1); });
+`;
+
 const children: ChildProcess[] = [];
 let resend: Server | undefined;
+let razorpay: Server | undefined;
 
 function log(msg: string) {
   console.log(`[e2e stack] ${msg}`);
@@ -117,6 +138,7 @@ async function teardown() {
   log("stopping");
   children.forEach(killTree);
   await new Promise<void>((r) => (resend ? resend.close(() => r()) : r()));
+  await new Promise<void>((r) => (razorpay ? razorpay.close(() => r()) : r()));
   if (process.env.E2E_KEEP_SERVICES === "1") return; // faster reruns while developing; remove them with `pnpm e2e:down`
   try {
     compose("down", "-v", "--remove-orphans");
@@ -134,10 +156,17 @@ export default async function setup() {
     // A reused Redis would still hold the last run's sign-in limits (5 codes per email per 15 minutes).
     compose("exec", "-T", "redis", "redis-cli", "flushall");
     resend = await startFakeResend(ports.resend);
+    razorpay = await startFakeRazorpay(ports.razorpay, urls.api);
+    rmSync(resolve(logDir, "admin-session.json"), { force: true });
 
     if (process.env.E2E_BUILD_BACKEND === "1" || !existsSync(resolve(backendDir, "dist/main.js"))) {
       run("pnpm", ["build"], { cwd: backendDir, env: backendEnv, label: "building backend" });
     }
+    // MinIO starts empty; the API and worker expect the two buckets R2 would have, and the public one readable by anyone (thumbnails).
+    mkdirSync(logDir, { recursive: true });
+    const bucketsFile = resolve(logDir, "buckets.cjs");
+    writeFileSync(bucketsFile, BUCKETS_SCRIPT);
+    run("node", [bucketsFile], { cwd: backendDir, env: backendEnv, label: "creating buckets" });
     run("pnpm", ["exec", "prisma", "migrate", "deploy"], { cwd: backendDir, env: backendEnv, label: "migrating" });
     run("node", ["dist/release/prisma/seed.js"], { cwd: backendDir, env: backendEnv, label: "seeding" });
 
