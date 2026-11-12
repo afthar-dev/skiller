@@ -6,6 +6,7 @@ import { Empty } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { ProfileAvatar } from "@/features/profile";
 import { Caption } from "./caption";
+import { LinkCard } from "./link-card";
 import { Player } from "./player";
 import { SlideExtras } from "./slide-extras";
 import type { Reel, ReelCreator } from "./types";
@@ -97,6 +98,7 @@ export function ReelSlide({ reel, index, count, mounted, preload, unavailable, o
               <div className="pointer-events-auto flex flex-col gap-1">
                 <CreatorLine reel={reel} />
                 <CaptionBlock reel={reel} />
+                <LinkCard reel={reel} />
               </div>
             </div>
           </div>
