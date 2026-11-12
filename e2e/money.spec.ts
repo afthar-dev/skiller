@@ -62,7 +62,7 @@ async function addBankAccount(page: Page, creator: ApiMember, holderName: string
 test("a payout account under review keeps Withdraw off and says why", async ({ page, playwright }) => {
   const creator = await apiCreator(playwright, "Review Payee");
   await signIn(page, creator.email, "/studio/earnings");
-  await expect(page.getByRole("heading", { name: "Earnings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Earnings", exact: true })).toBeVisible();
   // The bank knows this holder under another name, so the account is verified but held for review.
   await addBankAccount(page, creator, "MISMATCH Holder");
   const account = page.getByRole("region", { name: "Payout account" });
@@ -85,7 +85,7 @@ test("a creator withdraws once even when Withdraw is tapped twice", async ({ pag
   ageOrder(order.id);
 
   await signIn(page, creator.email, "/studio/earnings");
-  await expect(page.getByRole("heading", { name: "Earnings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Earnings", exact: true })).toBeVisible();
   await addBankAccount(page, creator, "Paid Creator");
   const account = page.getByRole("region", { name: "Payout account" });
   await expect(async () => {

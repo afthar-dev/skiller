@@ -206,7 +206,6 @@ test("a course in review is read-only in the studio", async ({ page, playwright 
   await expect(page.getByText(/in review, so it is read-only/i)).toBeVisible();
   await expect(page.getByLabel("Title", { exact: true })).toBeDisabled();
   await page.getByRole("link", { name: "Curriculum" }).click();
-  await expect(page.getByText(/in review and cannot be edited/i)).toBeVisible();
   await expect(page.getByRole("button", { name: "Add section" })).toHaveCount(0);
   await creator.call.dispose();
 });

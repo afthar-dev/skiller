@@ -160,7 +160,8 @@ export function startFakeRazorpay(port: number, apiUrl: string): Promise<Server>
       return send(res, 200, plan);
     }
     if (req.method === "POST" && path === "/subscriptions") {
-      if (!plans.has(String(body.plan_id))) return send(res, 400, { error: { code: "BAD_REQUEST_ERROR", description: "The id provided does not exist" } });
+      // A database that outlived the last run still holds plan ids this process never made: Razorpay would know them, so the stand-in adopts them.
+      if (!plans.has(String(body.plan_id))) plans.set(String(body.plan_id), { id: String(body.plan_id), period: "monthly", interval: 1, item: { name: "Plan", amount: 99900, currency: "INR" } });
       const sub: FakeSubscription = {
         id: id("sub"),
         plan_id: String(body.plan_id),
