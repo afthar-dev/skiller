@@ -40,7 +40,7 @@ export function navItems(me: Me | null): NavItem[] {
     { label: "Profile", href: me ? `/u/${me.profile.handle}` : "/home", icon: UserRound, bottom: true },
   ];
   if (me?.profile.isCreator) {
-    items.push({ label: "Studio", href: soon("studio"), icon: Store, bottom: false });
+    items.push({ label: "Studio", href: "/studio", icon: Store, bottom: false });
   }
   const adminPermission = ADMIN_PERMISSIONS.find((p) => me?.permissions.includes(p));
   if (adminPermission) {

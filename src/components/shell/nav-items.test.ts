@@ -34,6 +34,11 @@ describe("navItems", () => {
     expect(labels(withMe({ isCreator: true }))).toContain("Studio");
     expect(labels(base)).not.toContain("Studio");
   });
+  it("sends Studio to the Studio", () => {
+    const studio = navItems(withMe({ isCreator: true })).find((i) => i.label === "Studio");
+    expect(studio?.href).toBe("/studio");
+    expect(isActive("/studio", "/studio/courses/c1/details")).toBe(true);
+  });
   it("keeps Studio and Admin out of the phone bottom bar", () => {
     const items = navItems(withMe({ isCreator: true, permissions: ["user.view"] }));
     expect(items.filter((i) => i.bottom).map((i) => i.label)).toEqual(["Home", "Courses", "Reels", "Messages", "Profile"]);

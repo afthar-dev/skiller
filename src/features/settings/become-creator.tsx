@@ -20,7 +20,7 @@ export function BecomeCreator() {
     return (
       <div className="flex flex-col gap-2">
         <p>You are already a creator. Your Studio is in the menu.</p>
-        <Link href="/soon?feature=studio" className="w-fit rounded-sm text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60">
+        <Link href="/studio" className="w-fit rounded-sm text-link underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60">
           Open Studio
         </Link>
       </div>
