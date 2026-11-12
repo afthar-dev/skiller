@@ -20,6 +20,7 @@ export type EngagementView = {
   saved: boolean;
   saveCount: number;
   shareCount: number;
+  commentCount: number;
 };
 
 type Entry = {
@@ -30,6 +31,7 @@ type Entry = {
   saves: number;
   wantSaved: boolean;
   shares: number;
+  comments: number;
   seeded: { liked: boolean; saved: boolean };
   running: { like: boolean; save: boolean };
   sharing: boolean;
@@ -53,6 +55,7 @@ function viewOf(e: Entry): EngagementView {
     saved: e.wantSaved,
     saveCount: nonNegative(e.saves + (e.wantSaved ? 1 : 0) - (e.saved ? 1 : 0)),
     shareCount: nonNegative(e.shares),
+    commentCount: nonNegative(e.comments),
   };
 }
 
@@ -68,6 +71,7 @@ export function viewFromReel(reel: Reel): EngagementView {
     saved: !!reel.savedByMe,
     saveCount: nonNegative(reel.counts.saves),
     shareCount: nonNegative(reel.counts.shares),
+    commentCount: nonNegative(reel.counts.comments),
   };
 }
 
@@ -82,10 +86,11 @@ function make(reel: Reel): Entry {
     saves: nonNegative(reel.counts.saves),
     wantSaved: saved,
     shares: nonNegative(reel.counts.shares),
+    comments: nonNegative(reel.counts.comments),
     seeded: { liked, saved },
     running: { like: false, save: false },
     sharing: false,
-    view: { liked, likeCount: 0, saved, saveCount: 0, shareCount: 0 },
+    view: { liked, likeCount: 0, saved, saveCount: 0, shareCount: 0, commentCount: 0 },
   };
   e.view = viewOf(e);
   return e;
@@ -118,6 +123,14 @@ export function seedEngagement(reel: Reel): void {
   }
   e.seeded = { liked, saved };
   if (changed) refresh(e);
+}
+
+/** A comment was added (+1) or removed (-1) by this viewer: the count on the comment button follows at once. */
+export function adjustCommentCount(reel: Reel, delta: number): void {
+  if (!entries.has(reel.id)) entries.set(reel.id, make(reel));
+  const e = entries.get(reel.id)!;
+  e.comments = nonNegative(e.comments + delta);
+  refresh(e);
 }
 
 export function resetEngagement(): void {

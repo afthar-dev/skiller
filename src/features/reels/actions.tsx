@@ -52,7 +52,7 @@ export function Action({ label, count, pressed, onClick, href, children, active 
 
 /** What went wrong with a tap: a reel that is gone is shown as gone; anything else is said in a message. */
 export function reportFailure(reel: Pick<Reel, "id">, error: unknown): void {
-  if (error instanceof ApiError && error.status === 404) {
+  if (error instanceof ApiError && error.status === 404 && error.code !== "COMMENT_NOT_FOUND") {
     markReelUnavailable(reel.id);
     return;
   }

@@ -105,6 +105,16 @@ const MESSAGES: Record<string, string> = {
   CERTIFICATE_NAME_INVALID: "Enter a name made of visible characters.",
   CERTIFICATE_NAME_REQUIRED: "Set the name for this certificate first.",
   CERTIFICATE_REVOKED: "This certificate has been revoked.",
+  REEL_NOT_FOUND: "This reel is no longer available.",
+  COMMENT_NOT_FOUND: "That comment is no longer there.",
+  COMMENTS_DISABLED: "The creator turned comments off for this reel.",
+  ENTITLEMENT_LIMIT_REACHED: "You have reached your plan's daily reel limit. You can publish this reel after midnight (IST), or upgrade your plan.",
+  MEDIA_NOT_USABLE: "That video cannot be used for a reel. Upload it again.",
+  COURSE_NOT_LINKABLE: "You can link only a published course of your own.",
+  GIG_NOT_LINKABLE: "You can link only a live gig of your own.",
+  REEL_LINK_CONFLICT: "A reel can link a course or a gig, not both.",
+  REEL_STATE_INVALID: "This reel can no longer be changed.",
+  HASHTAG_INVALID: "That is not a valid hashtag.",
 };
 
 const NOT_PURCHASABLE: Record<string, string> = {
