@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Loading } from "@/components/page-states";
+import { ErrorState, Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth";
 import { LessonView } from "./lesson-view";
@@ -12,7 +12,8 @@ import { LessonView } from "./lesson-view";
  * and only keeps a signed-in learner's token on the first call, so an expired one is refreshed instead of being sent as a bad one.
  */
 export function PreviewLesson({ slug, lessonId }: { slug: string; lessonId: string }) {
-  const { status } = useSession();
+  const { status, error, retry } = useSession();
+  if (status === "loading" && error) return <ErrorState error={error} onRetry={() => void retry()} />;
   if (status === "loading") return <Loading label="Loading the preview" />;
   return (
     <div className="flex flex-col gap-4">

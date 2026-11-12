@@ -19,6 +19,10 @@ export async function signInWithoutName(page: Page, next: string) {
   const email = uniqueEmail();
   await signIn(page, email, next);
   await expect(page).toHaveURL(/\/onboarding/);
+  // Let the new page finish restoring its session before the test navigates again. Each load rotates the refresh cookie on the server;
+  // leaving while that call is in flight drops the new cookie, and the next page then presents the old one and is told REFRESH_RACE.
+  const restored = page.waitForResponse((res) => res.url().endsWith("/v1/auth/refresh") && res.request().method() === "POST");
   await page.goto(next);
+  await restored;
   return { email };
 }

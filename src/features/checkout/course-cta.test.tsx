@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const session = { status: "signedIn", me: { profile: { displayName: "Ada" }, user: { email: "ada@example.com" } } };
-let current: typeof session | { status: "signedOut" | "loading"; me: null } = session;
+let current: typeof session | { status: "signedOut" | "loading"; me: null; error?: unknown; retry?: () => Promise<void> } = session;
 vi.mock("@/features/auth", () => ({ useSession: () => current }));
 
 const push = vi.fn();
@@ -47,6 +47,17 @@ beforeEach(() => {
 });
 
 describe("CourseCta", () => {
+  it("never sits on Loading when restoring the session failed: it says so and offers Try again", async () => {
+    // The refresh kept answering 409 REFRESH_RACE (or the network dropped): the provider stays "loading" and holds the error.
+    const retry = vi.fn().mockResolvedValue(undefined);
+    current = { status: "loading", me: null, error: new Error("network down"), retry };
+    renderCta(free);
+    expect(screen.queryByRole("button", { name: "Loading" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   it("asks a signed-out visitor to sign in and comes back to the course", async () => {
     current = { status: "signedOut", me: null };
     renderCta();

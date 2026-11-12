@@ -42,7 +42,7 @@ function useCourseAccess(slug: string, enabled: boolean) {
  * learning. Free: Enrol free. Paid: the checkout sheet.
  */
 export function CourseCta({ course }: { course: Course }) {
-  const { status } = useSession();
+  const { status, error: sessionError, retry: retrySession } = useSession();
   const router = useRouter();
   const queryClient = useQueryClient();
   const signedIn = status === "signedIn";
@@ -71,6 +71,24 @@ export function CourseCta({ course }: { course: Course }) {
   );
   const row = "flex items-center gap-3 lg:flex-col lg:items-stretch";
   const button = "h-11 flex-1 text-base lg:flex-none";
+
+  if (status === "loading" && sessionError) {
+    // Restoring the session failed (the refresh kept losing a race, or the network dropped) and the provider stays "loading": never leave
+    // the visitor on a disabled button.
+    return (
+      <div className="flex flex-col gap-2">
+        <div className={row}>
+          {price}
+          <Button variant="outline" className={button} onClick={() => void retrySession()}>
+            Try again
+          </Button>
+        </div>
+        <p role="alert" className="text-sm text-error">
+          {friendlyMessage(sessionError)}
+        </p>
+      </div>
+    );
+  }
 
   if (status === "loading") {
     return (
