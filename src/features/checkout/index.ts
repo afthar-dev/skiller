@@ -2,5 +2,5 @@ export { CourseCta } from "./course-cta";
 export { CheckoutSheet } from "./checkout-sheet";
 export { useCheckout, checkoutMessage } from "./use-checkout";
 export type { CheckoutState, CheckoutItem } from "./use-checkout";
-export { createAttemptKeys } from "./attempt-key";
+export { createAttemptKeys, sessionAttemptStore } from "./attempt-key";
 export { SuccessView } from "./success-view";

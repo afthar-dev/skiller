@@ -99,6 +99,7 @@ async function withdraw(amount: string) {
 }
 
 beforeEach(() => {
+  sessionStorage.clear();
   data = wallet();
   current = account();
   payouts = [];
@@ -223,6 +224,32 @@ describe("withdraw", () => {
     expect(payoutCalls()).toHaveLength(3);
     expect(keyOf(0)).toBe(keyOf(1));
     expect(keyOf(1)).toBe(keyOf(2));
+  });
+
+  it("keeps the attempt key when the member leaves the page and comes back to retry after a dropped response", async () => {
+    const results = [new TypeError("Failed to fetch"), ok(payout(), 201)];
+    routes({
+      "POST /v1/wallet/payouts": () => {
+        const next = results.shift();
+        if (next instanceof Error) throw next;
+        return next;
+      },
+    });
+    const first = renderWithClient(<EarningsPage />);
+    await withdraw("1000");
+    await screen.findByText(/could not reach the server/i);
+    first.unmount();
+    // Nothing but the key is kept: no amount, no account, no payout
+    const stored = Object.values(sessionStorage).join(" ");
+    expect(stored).toContain(keyOf(0));
+    expect(stored).not.toMatch(/100000|1000|ifsc|account/i);
+    renderWithClient(<EarningsPage />);
+    await withdraw("1000");
+    await screen.findByText(/Withdrawal requested/);
+    expect(payoutCalls()).toHaveLength(2);
+    expect(keyOf(1)).toBe(keyOf(0));
+    // and once it went through, the next withdrawal is a new attempt
+    expect(Object.keys(sessionStorage)).toHaveLength(0);
   });
 
   it("makes a new attempt key after the API refuses with a 4xx", async () => {

@@ -2,19 +2,22 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createAttemptKeys } from "@/features/checkout";
+import { createAttemptKeys, sessionAttemptStore } from "@/features/checkout";
 import { ApiError, api, unwrap } from "@/lib/api";
 import { walletKeys } from "./queries";
 import type { Payout } from "./types";
 
+const ATTEMPT_STORE = "skiller.withdraw-attempt";
+
 /**
  * Asks to withdraw an amount of paise. One Idempotency-Key per attempt: the same request after a dropped connection or a 5xx keeps its
  * key (the server replays, never a second payout), and a refusal (4xx) or a success starts the next attempt with a new one.
- * The step-up code dialog is the API client's job: it asks, then sends this same request again with the same key.
+ * The key is also kept in sessionStorage (the key and a digest of the amount, nothing else), so retrying after leaving the page and coming back
+ * is still the same attempt. The step-up code dialog is the API client's job: it asks, then sends this same request again with the same key.
  */
 export function useWithdraw() {
   const queryClient = useQueryClient();
-  const keys = useRef(createAttemptKeys());
+  const [keys] = useState(() => createAttemptKeys(undefined, sessionAttemptStore(ATTEMPT_STORE)));
   const busy = useRef(false);
   const alive = useRef(true);
   const [pending, setPending] = useState(false);
@@ -37,17 +40,17 @@ export function useWithdraw() {
       setError(null);
       setDone(null);
       try {
-        const key = keys.current.keyFor(amountPaise);
+        const key = keys.keyFor(amountPaise);
         let payout: Payout;
         try {
           payout = unwrap(await api.POST("/v1/wallet/payouts", { body: { amountPaise }, headers: { "Idempotency-Key": key } })) as Payout;
         } catch (e) {
           // The server keeps a refusal under the key and replays it, so the next try needs a new key. A request still being processed is
           // the same attempt: keep the key.
-          if (e instanceof ApiError && e.status < 500 && e.code !== "IDEMPOTENCY_IN_PROGRESS") keys.current.renew();
+          if (e instanceof ApiError && e.status < 500 && e.code !== "IDEMPOTENCY_IN_PROGRESS") keys.renew();
           throw e;
         }
-        keys.current.renew();
+        keys.renew();
         if (alive.current) setDone(payout);
         void queryClient.invalidateQueries({ queryKey: walletKeys.all });
         return true;
@@ -59,7 +62,7 @@ export function useWithdraw() {
         if (alive.current) setPending(false);
       }
     },
-    [queryClient],
+    [queryClient, keys],
   );
 
   return { withdraw, pending, error, done };
