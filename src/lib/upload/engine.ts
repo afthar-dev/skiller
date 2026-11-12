@@ -114,6 +114,8 @@ type AssetState = { status?: string; urls?: Record<string, string> | null };
 export class UploadEngine {
   readonly store = new UploadStore();
   private jobs = new Map<string, AbortController>();
+  /** The stored-upload key of the file each slot is sending, so a cancel can forget it. */
+  private fingerprints = new Map<string, string>();
   private concurrency: number;
   private retries: number;
   private backoffMs: (attempt: number) => number;
@@ -136,11 +138,31 @@ export class UploadEngine {
     });
   }
 
-  /** Stops every part in flight and returns the slot to idle. What was already sent stays remembered: choosing the same file again continues. */
+  /**
+   * Stops every part in flight, returns the slot to idle and tells the API to drop the unfinished upload (it counts against the cap on
+   * pending uploads until it expires). The upload is gone, so choosing the same file again starts a new one. A finished upload is left alone.
+   */
   cancel(slot: string): void {
-    this.jobs.get(slot)?.abort();
+    const ctl = this.jobs.get(slot);
+    const { state, assetId } = this.store.get(slot);
+    const fingerprint = this.fingerprints.get(slot);
+    ctl?.abort();
     this.jobs.delete(slot);
+    this.fingerprints.delete(slot);
     this.store.reset(slot);
+    if (ctl && state === "uploading") {
+      if (fingerprint) savedUploads.clear(fingerprint);
+      if (assetId) void this.discard(assetId);
+    }
+  }
+
+  /** Best effort: if it fails, the upload expires on its own. */
+  private async discard(assetId: string): Promise<void> {
+    try {
+      await api.DELETE("/v1/media/uploads/{id}", { params: { path: { id: assetId } } });
+    } catch {
+      // Left to expire.
+    }
   }
 
   /** Stops everything, including the polling (the screen that owned this engine is gone). */
@@ -155,6 +177,7 @@ export class UploadEngine {
       if (!signal.aborted) this.store.set(slot, patch);
     };
     const fingerprint = uploadFingerprint(file, request.purpose, request.orgId);
+    this.fingerprints.set(slot, fingerprint);
     try {
       const problem = this.check(file, request);
       if (problem) return set({ state: "failed", progress: 0, assetId: null, error: problem, urls: null });
@@ -203,7 +226,11 @@ export class UploadEngine {
     }
     const body: CreateBody = { purpose: request.purpose, filename: file.name, mime: file.type, size: file.size, ...(request.orgId ? { orgId: request.orgId } : {}) };
     const created = unwrap(await api.POST("/v1/media/uploads", { body }));
-    if (signal.aborted) throw aborted();
+    if (signal.aborted) {
+      // Cancelled while the session was being made: nobody will send into it.
+      void this.discard(created.assetId);
+      throw aborted();
+    }
     const single = created.putHeaders !== undefined;
     const stored: StoredUpload = { assetId: created.assetId, partSize: created.partSize, partCount: created.partUrls.length, single, parts: {} };
     savedUploads.save(fingerprint, stored);

@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const get = vi.fn();
 const post = vi.fn();
+const del = vi.fn();
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
-  return { ...actual, api: { GET: (...a: unknown[]) => get(...a), POST: (...a: unknown[]) => post(...a) } };
+  return { ...actual, api: { GET: (...a: unknown[]) => get(...a), POST: (...a: unknown[]) => post(...a), DELETE: (...a: unknown[]) => del(...a) } };
 });
 
 import { UploadEngine } from "./engine";
@@ -155,6 +156,22 @@ describe("UploadEngine", () => {
     expect(engine.store.get("s").state).toBe("failed");
     expect(engine.store.get("s").error).toMatch(/upload/i);
     expect(calls("/v1/media/uploads/{id}/complete")).toHaveLength(0);
+  });
+
+  it("cancel asks the API to drop the unfinished upload and forgets it, so the same file starts a new one", async () => {
+    serve(7);
+    del.mockResolvedValue({ data: undefined, response: { ok: true, status: 204 } });
+    const engine = newEngine();
+    const file = fileOf(65);
+    const done = engine.start("s", file, request);
+    await until(() => FakeXHR.all.length === 3);
+    const assetId = engine.store.get("s").assetId;
+    expect(assetId).toBeTruthy();
+    engine.cancel("s");
+    await done;
+    await flush();
+    expect(del).toHaveBeenCalledWith("/v1/media/uploads/{id}", { params: { path: { id: assetId } } });
+    expect(savedUploads.load(uploadFingerprint(file, request.purpose))).toBeNull();
   });
 
   it("recovers when a part fails twice (network drop) and then succeeds", async () => {
