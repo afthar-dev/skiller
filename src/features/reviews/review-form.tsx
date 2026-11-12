@@ -104,7 +104,7 @@ function Editor({ slug, existing }: { slug: string; existing: Mine | null }) {
 
 /** Rate and review a course. Only for learners enrolled in it: nothing is shown to visitors, authors or anyone without access. */
 export function ReviewForm({ slug }: { slug: string }) {
-  const { status } = useSession();
+  const { status, error: sessionError, retry } = useSession();
   const signedIn = status === "signedIn";
   const course = useLearnCourse(slug, { enabled: signedIn });
   const enrolled = signedIn && course.data?.access === "ENROLLED";
@@ -121,6 +121,18 @@ export function ReviewForm({ slug }: { slug: string }) {
     },
   });
 
+  if (status === "loading" && sessionError) {
+    return (
+      <div className="mt-6 flex flex-col items-start gap-2">
+        <p role="alert" className="text-sm text-error">
+          {friendlyMessage(sessionError)}
+        </p>
+        <Button type="button" variant="outline" onClick={() => void retry()}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
   if (!enrolled || mine.isPending) return null;
   if (mine.isError) {
     return (

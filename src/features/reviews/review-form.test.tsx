@@ -9,8 +9,8 @@ vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, api: { GET: (...a: unknown[]) => get(...a), PUT: (...a: unknown[]) => put(...a) } };
 });
-const session = vi.hoisted(() => ({ status: "signedIn" }));
-vi.mock("@/features/auth", () => ({ useSession: () => ({ status: session.status }) }));
+const session = vi.hoisted(() => ({ status: "signedIn", error: undefined as unknown, retry: vi.fn() }));
+vi.mock("@/features/auth", () => ({ useSession: () => ({ status: session.status, error: session.error, retry: session.retry }) }));
 
 const refresh = vi.hoisted(() => vi.fn<(slug: string) => Promise<void>>());
 vi.mock("./refresh-course", () => ({ refreshCoursePage: (slug: string) => refresh(slug) }));
@@ -39,9 +39,20 @@ beforeEach(() => {
   refresh.mockReset();
   refresh.mockResolvedValue(undefined);
   session.status = "signedIn";
+  session.error = undefined;
+  session.retry.mockReset();
 });
 
 describe("ReviewForm", () => {
+  it("shows the error with a retry when the session restore failed", async () => {
+    session.status = "loading";
+    session.error = new TypeError("Failed to fetch");
+    renderForm();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(session.retry).toHaveBeenCalledTimes(1);
+  });
+
   it("needs a rating from 1 to 5 before it sends anything", async () => {
     serve();
     renderForm();

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => "/u/ada" }));
 
-let session: { status: string; me: unknown };
+let session: { status: string; me: unknown; error?: unknown; retry?: () => Promise<void> };
 vi.mock("@/features/auth", () => ({ useSession: () => session }));
 
 const get = vi.fn();
@@ -88,6 +88,16 @@ describe("FollowButton", () => {
     expect(push).toHaveBeenCalledWith("/sign-in?next=%2Fu%2Fada");
     expect(post).not.toHaveBeenCalled();
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it("shows the error with a retry, not a dead button, when the session restore failed", async () => {
+    const retry = vi.fn().mockResolvedValue(undefined);
+    session = { status: "loading", me: null, error: new TypeError("Failed to fetch"), retry };
+    renderButton();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Follow" })).not.toBeInTheDocument();
   });
 
   it("renders nothing on your own profile", () => {

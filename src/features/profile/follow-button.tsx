@@ -11,7 +11,7 @@ import type { PublicProfile } from "./types";
 
 /** Follow or unfollow `handle`. Flips at once and rolls back, with a message, if the request fails. */
 export function FollowButton({ handle }: { handle: string }) {
-  const { status, me } = useSession();
+  const { status, me, error: sessionError, retry: retrySession } = useSession();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [message, setMessage] = useState<string | null>(null);
@@ -57,6 +57,20 @@ export function FollowButton({ handle }: { handle: string }) {
   });
 
   if (isSelf) return null;
+
+  if (status === "loading" && sessionError) {
+    // Restoring the session failed and the provider stays "loading": never leave a disabled button.
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <Button type="button" variant="outline" className="h-11 min-w-28" onClick={() => void retrySession()}>
+          Try again
+        </Button>
+        <p role="alert" className="text-sm text-error">
+          {friendlyMessage(sessionError)}
+        </p>
+      </div>
+    );
+  }
 
   function onClick() {
     if (status === "signedOut") {
