@@ -82,7 +82,8 @@ export const lesson = (id: string, sectionId: string, over: Partial<Lesson> = {}
 
 export const section = (id: string, title: string, lessons: Lesson[]): Section => ({ id, title, position: 0, lessons });
 
-export const curriculum = (): Curriculum => ({
+export const curriculum = (version = "v1"): Curriculum => ({
+  version,
   sections: [
     section("s1", "Basics", [lesson("l1", "s1", { title: "Intro", type: "VIDEO" }), lesson("l2", "s1", { title: "Read me", type: "ARTICLE", articleBody: "Hello" })]),
     section("s2", "Advanced", [lesson("l3", "s2", { title: "Slides", type: "RESOURCE" }), lesson("l4", "s2", { title: "Check", type: "QUIZ" })]),

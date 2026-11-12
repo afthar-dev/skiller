@@ -2020,7 +2020,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Reorder the whole curriculum in one call: every section and lesson exactly once, positions become dense 0..n */
+        /** Reorder the whole curriculum in one call: every section and lesson exactly once, positions become dense 0..n. Send the `version` the order was built from; a newer curriculum answers 409 ORDER_STALE */
         put: operations["StudioCurriculum_order"];
         post?: never;
         delete?: never;
@@ -10932,6 +10932,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        version: string;
                         sections: {
                             id: string;
                             title: string;
@@ -10987,6 +10988,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    expectedVersion: string;
                     sections: {
                         /** Format: uuid */
                         id: string;
@@ -11003,6 +11005,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        version: string;
                         sections: {
                             id: string;
                             title: string;

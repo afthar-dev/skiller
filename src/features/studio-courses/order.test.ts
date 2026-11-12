@@ -31,7 +31,8 @@ describe("moving", () => {
 describe("the order body", () => {
   it("lists every section and lesson exactly once", () => {
     const moved = moveLessonBy(base(), "b", 1);
-    const body = orderBody(moved);
+    const body = orderBody(moved, "v1");
+    expect(body.expectedVersion).toBe("v1");
     expect(body.sections.map((s) => s.id)).toEqual(["s1", "s2", "s3"]);
     const all = body.sections.flatMap((s) => s.lessonIds);
     expect(all.sort()).toEqual(["a", "b", "c"]);

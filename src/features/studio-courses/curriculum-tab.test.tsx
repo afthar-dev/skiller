@@ -196,7 +196,7 @@ describe("curriculum: reordering", () => {
     await waitFor(() => expect(putOrder()).toBeDefined());
     expect(putOrder()).toEqual({
       params: { path: { id: "c1" } },
-      body: { sections: [{ id: "s2", lessonIds: ["l3", "l4"] }, { id: "s1", lessonIds: ["l1", "l2"] }] },
+      body: { expectedVersion: "v1", sections: [{ id: "s2", lessonIds: ["l3", "l4"] }, { id: "s1", lessonIds: ["l1", "l2"] }] },
     });
     expect(await screen.findByText("Order saved")).toBeInTheDocument();
   });
@@ -231,24 +231,43 @@ describe("curriculum: reordering", () => {
     expect(all).toHaveLength(4);
   });
 
-  it("when the order no longer matches, reloads the curriculum with a message and never overwrites", async () => {
+  it("sends the version the arrangement was built from, even if the page refetches a newer one meanwhile", async () => {
+    let otherTabSaved = false;
+    routes({
+      "GET /v1/studio/courses/{id}/curriculum": () => ok(curriculum(otherTabSaved ? "v2" : "v1")),
+      "PUT /v1/studio/courses/{id}/order": () => fail(409, "ORDER_STALE"),
+    });
+    const view = renderWithClient(<CurriculumTab courseId="c1" />);
+    await screen.findByRole("listitem", { name: "Section Basics" });
+    await drop("sections", "s2", "s1");
+    // another tab saved; this tab's data refreshes (focus refetch) while the draft is still the old arrangement
+    otherTabSaved = true;
+    await act(async () => {
+      await view.client.invalidateQueries({ queryKey: ["studio", "course", "c1", "curriculum"] });
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Save order" }));
+    await waitFor(() => expect(api.PUT).toHaveBeenCalledTimes(1));
+    expect((api.PUT.mock.calls[0][1] as { body: { expectedVersion: string } }).body.expectedVersion).toBe("v1");
+  });
+
+  it("when the server answers ORDER_STALE, reloads the curriculum with a message and keeps nothing of the old arrangement", async () => {
     let fetched = 0;
     routes({
       "GET /v1/studio/courses/{id}/curriculum": () => {
         fetched += 1;
-        return ok(fetched === 1 ? tree : { sections: [tree.sections[0], tree.sections[1], section("s9", "Added elsewhere", [])] });
+        // the other tab put "Advanced" first and added a section
+        return ok(fetched === 1 ? tree : { version: "v2", sections: [tree.sections[1], tree.sections[0], section("s9", "Added elsewhere", [])] });
       },
-      "PUT /v1/studio/courses/{id}/order": () => fail(422, "ORDER_INVALID", { sections: { missing: ["s9"], duplicates: [], unknown: [] } }),
+      "PUT /v1/studio/courses/{id}/order": () => fail(409, "ORDER_STALE"),
     });
     renderWithClient(<CurriculumTab courseId="c1" />);
     await screen.findByRole("listitem", { name: "Section Basics" });
-    await drop("sections", "s2", "s1");
+    await userEvent.click(within(sectionBox("Basics")).getByRole("button", { name: "Move section Basics down" }));
     await userEvent.click(screen.getByRole("button", { name: "Save order" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/changed somewhere else.*reloaded/i);
-    // The server's version is on screen, in the server's order, with what the other tab added.
     expect(await screen.findByRole("listitem", { name: "Section Added elsewhere" })).toBeInTheDocument();
     const names = screen.getAllByRole("listitem").filter((li) => li.getAttribute("aria-label")?.startsWith("Section ")).map((li) => li.getAttribute("aria-label"));
-    expect(names).toEqual(["Section Basics", "Section Advanced", "Section Added elsewhere"]);
+    expect(names).toEqual(["Section Advanced", "Section Basics", "Section Added elsewhere"]);
     expect(screen.getByRole("button", { name: "Save order" })).toBeDisabled();
     expect(api.PUT).toHaveBeenCalledTimes(1);
   });

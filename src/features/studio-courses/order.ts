@@ -92,6 +92,7 @@ export function orderChanged(server: Section[], shown: Section[]): boolean {
 }
 
 /** The body of `PUT /order`: every section and every lesson exactly once. */
-export function orderBody(sections: Section[]): OrderBody {
-  return { sections: sections.map((s) => ({ id: s.id, lessonIds: s.lessons.map((l) => l.id) })) };
+/** `expectedVersion` is the curriculum version the arrangement was made from: the API refuses the save if the curriculum changed since. */
+export function orderBody(sections: Section[], expectedVersion: string): OrderBody {
+  return { expectedVersion, sections: sections.map((s) => ({ id: s.id, lessonIds: s.lessons.map((l) => l.id) })) };
 }

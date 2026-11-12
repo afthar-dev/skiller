@@ -47,6 +47,8 @@ export function CurriculumTab({ courseId }: { courseId: string }) {
 function CurriculumEditor({ course, curriculum }: { course: StudioCourse; curriculum: Curriculum }) {
   const readOnly = isLocked(course);
   const [draft, setDraft] = useState<OrderDraft | null>(null);
+  /** The curriculum version the draft was started from: what the API checks the save against. */
+  const [draftVersion, setDraftVersion] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const shown = useMemo(() => applyDraft(curriculum.sections, draft), [curriculum.sections, draft]);
@@ -67,6 +69,7 @@ function CurriculumEditor({ course, curriculum }: { course: StudioCourse; curric
   const arrange = (next: Section[]) => {
     setSaved(false);
     setNotice(null);
+    setDraftVersion((v) => v ?? curriculum.version);
     setDraft(toDraft(next));
   };
 
@@ -77,13 +80,15 @@ function CurriculumEditor({ course, curriculum }: { course: StudioCourse; curric
   async function onSaveOrder() {
     setNotice(null);
     try {
-      await saveOrder.mutateAsync(orderBody(shown));
+      await saveOrder.mutateAsync(orderBody(shown, draftVersion ?? curriculum.version));
       setDraft(null);
+      setDraftVersion(null);
       setSaved(true);
     } catch (e) {
       // Someone (another tab) changed the structure: never overwrite it silently. Show the server's version and say so.
-      if (e instanceof ApiError && (e.code === "ORDER_INVALID" || e.code === "COURSE_IN_REVIEW" || e.status === 409)) {
+      if (e instanceof ApiError && (e.code === "ORDER_STALE" || e.code === "ORDER_INVALID" || e.code === "COURSE_IN_REVIEW" || e.status === 409)) {
         setDraft(null);
+        setDraftVersion(null);
         await curriculumQuery.refetch();
         setNotice(`${studioErrorText(e)} We reloaded the latest curriculum, so your arrangement was not saved. Check it and arrange again if you still want to.`);
       } else {

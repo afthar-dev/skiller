@@ -77,6 +77,7 @@ export function studioErrorText(error: unknown): string {
       case "COURSE_IN_REVIEW":
         return "This course is in review and cannot be edited. Withdraw it to make changes.";
       case "ORDER_INVALID":
+      case "ORDER_STALE":
         return "The curriculum changed somewhere else.";
       case "ENTITLEMENT_LIMIT_REACHED":
         return "Your plan's limit has been reached. Upgrade your plan to continue.";
