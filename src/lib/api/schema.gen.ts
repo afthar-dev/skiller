@@ -3723,6 +3723,83 @@ export interface components {
             /** Format: date-time */
             finishedAt: string | null;
         };
+        SubscriptionUsage: {
+            used: number | null;
+            /** @description Bytes for storage_gb, a count otherwise; null = unlimited. */
+            limit: number | null;
+            /** @enum {string} */
+            unit: "bytes" | "count";
+        };
+        MySubscription: {
+            subscriptionId: string | null;
+            plan: {
+                key: string;
+                versionId: string;
+                commissionBps: number;
+            };
+            /** @enum {string} */
+            status: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELLED" | "EXPIRED";
+            /** Format: date-time */
+            currentPeriodEnd: string | null;
+            cancelAtPeriodEnd: boolean;
+            /** Format: date-time */
+            graceEndsAt: string | null;
+            scheduledPlanVersionId: string | null;
+            /** @description max_published_courses, storage_gb, reels_per_day, analytics_level, creator_coupons, org_seats, max_active_gigs (null = unlimited; max_active_gigs may be left out on write: the plan key's default applies). */
+            limits: {
+                [key: string]: unknown;
+            };
+            /** @description Per limit key: storage_gb, max_published_courses, reels_per_day, org_seats, max_active_gigs. */
+            usage: {
+                [key: string]: components["schemas"]["SubscriptionUsage"];
+            };
+        };
+        SubscriptionCheckout: {
+            subscriptionId: string;
+            razorpaySubscriptionId: string;
+            keyId: string;
+        };
+        /** @description ON_PAYMENT (upgrade): open Razorpay checkout with the returned ids. AT_PERIOD_END (downgrade): booked for the period end. */
+        SubscriptionChange: {
+            /** @enum {string} */
+            effective: "ON_PAYMENT";
+            subscriptionId: string;
+            razorpaySubscriptionId: string;
+            keyId: string;
+        } | {
+            /** @enum {string} */
+            effective: "AT_PERIOD_END";
+            subscriptionId: string;
+            scheduledPlanVersionId: string;
+            /** Format: date-time */
+            effectiveAt: string | null;
+        };
+        PayoutAccount: {
+            id: string;
+            /** @enum {string} */
+            type: "BANK" | "UPI";
+            /** @enum {string} */
+            status: "PENDING" | "VERIFIED" | "FAILED" | "INACTIVE";
+            holderName: string;
+            ifsc: string | null;
+            accountLast4: string | null;
+            vpaMasked: string | null;
+            panLast4: string;
+            panNameMatch: boolean | null;
+            failureReason: string | null;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Payouts are blocked until this moment.
+             */
+            cooldownEndsAt: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CurrentPayoutAccount: {
+            account: components["schemas"]["PayoutAccount"] | null;
+        };
         ErrorResponse: {
             error: {
                 /**
@@ -7053,6 +7130,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySubscription"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7089,6 +7175,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionCheckout"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7120,6 +7215,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySubscription"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7158,6 +7262,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionChange"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7189,6 +7302,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySubscription"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7236,6 +7358,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionCheckout"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7277,6 +7408,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySubscription"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7325,6 +7465,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionChange"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -8528,6 +8677,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -8753,6 +8909,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -8840,6 +9003,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentPayoutAccount"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -8885,6 +9057,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutAccount"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -9126,6 +9307,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentPayoutAccount"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -9182,6 +9372,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutAccount"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -9926,6 +10125,55 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Enrolments, revenue, completion and rating over the range. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        courseId: string;
+                        range: {
+                            from: string;
+                            to: string;
+                        };
+                        enrolments: {
+                            total: number;
+                            byDay: {
+                                date: string;
+                                FREE: number;
+                                PURCHASE: number;
+                                ORG_SEAT: number;
+                                total: number;
+                            }[];
+                        };
+                        activeEnrolments: number;
+                        completedEnrolments: number;
+                        completionRate: number;
+                        rating: {
+                            avg: number | null;
+                            count: number;
+                        };
+                        revenue: {
+                            /** @enum {string} */
+                            currency: "INR";
+                            soldPaise: string;
+                            refundedPaise: string;
+                            netPaise: string;
+                        };
+                        /** @description True when the plan has no per-lesson analytics; `lessons` is then absent. */
+                        upgradeRequired: boolean;
+                        lessons?: {
+                            lessonId: string;
+                            title: string;
+                            type: string;
+                            completedCount: number;
+                            completionShare: number;
+                            watchSeconds: number;
+                        }[];
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -9960,6 +10208,56 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of courses, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            /** @enum {string} */
+                            ownerType: "USER" | "ORG";
+                            ownerId: string;
+                            slug: string;
+                            slugLocked: boolean;
+                            title: string;
+                            subtitle: string | null;
+                            description: string;
+                            categoryId: string;
+                            /** @enum {string} */
+                            level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                            language: string;
+                            tags: string[];
+                            /** @description Integer paise as a decimal string. */
+                            pricePaise: string;
+                            thumbnailAssetId: string | null;
+                            promoVideoAssetId: string | null;
+                            /** @enum {string} */
+                            status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                            /** Format: date-time */
+                            flaggedAt: string | null;
+                            flagReason: string | null;
+                            /** Format: date-time */
+                            submittedAt: string | null;
+                            rejectionReason: string | null;
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            createdById: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** @description Null until 3 learners rated. */
+                            ratingAvg: number | null;
+                            ratingCount: number;
+                            enrolmentCount: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10018,6 +10316,53 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The new draft course. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        ownerType: "USER" | "ORG";
+                        ownerId: string;
+                        slug: string;
+                        slugLocked: boolean;
+                        title: string;
+                        subtitle: string | null;
+                        description: string;
+                        categoryId: string;
+                        /** @enum {string} */
+                        level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                        language: string;
+                        tags: string[];
+                        /** @description Integer paise as a decimal string. */
+                        pricePaise: string;
+                        thumbnailAssetId: string | null;
+                        promoVideoAssetId: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** Format: date-time */
+                        flaggedAt: string | null;
+                        flagReason: string | null;
+                        /** Format: date-time */
+                        submittedAt: string | null;
+                        rejectionReason: string | null;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        createdById: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** @description Null until 3 learners rated. */
+                        ratingAvg: number | null;
+                        ratingCount: number;
+                        enrolmentCount: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10049,6 +10394,53 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The course. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        ownerType: "USER" | "ORG";
+                        ownerId: string;
+                        slug: string;
+                        slugLocked: boolean;
+                        title: string;
+                        subtitle: string | null;
+                        description: string;
+                        categoryId: string;
+                        /** @enum {string} */
+                        level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                        language: string;
+                        tags: string[];
+                        /** @description Integer paise as a decimal string. */
+                        pricePaise: string;
+                        thumbnailAssetId: string | null;
+                        promoVideoAssetId: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** Format: date-time */
+                        flaggedAt: string | null;
+                        flagReason: string | null;
+                        /** Format: date-time */
+                        submittedAt: string | null;
+                        rejectionReason: string | null;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        createdById: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** @description Null until 3 learners rated. */
+                        ratingAvg: number | null;
+                        ratingCount: number;
+                        enrolmentCount: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10080,6 +10472,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10132,6 +10531,53 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The updated course. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        ownerType: "USER" | "ORG";
+                        ownerId: string;
+                        slug: string;
+                        slugLocked: boolean;
+                        title: string;
+                        subtitle: string | null;
+                        description: string;
+                        categoryId: string;
+                        /** @enum {string} */
+                        level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                        language: string;
+                        tags: string[];
+                        /** @description Integer paise as a decimal string. */
+                        pricePaise: string;
+                        thumbnailAssetId: string | null;
+                        promoVideoAssetId: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** Format: date-time */
+                        flaggedAt: string | null;
+                        flagReason: string | null;
+                        /** Format: date-time */
+                        submittedAt: string | null;
+                        rejectionReason: string | null;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        createdById: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** @description Null until 3 learners rated. */
+                        ratingAvg: number | null;
+                        ratingCount: number;
+                        enrolmentCount: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10163,6 +10609,53 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The course, now IN_REVIEW. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        ownerType: "USER" | "ORG";
+                        ownerId: string;
+                        slug: string;
+                        slugLocked: boolean;
+                        title: string;
+                        subtitle: string | null;
+                        description: string;
+                        categoryId: string;
+                        /** @enum {string} */
+                        level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                        language: string;
+                        tags: string[];
+                        /** @description Integer paise as a decimal string. */
+                        pricePaise: string;
+                        thumbnailAssetId: string | null;
+                        promoVideoAssetId: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** Format: date-time */
+                        flaggedAt: string | null;
+                        flagReason: string | null;
+                        /** Format: date-time */
+                        submittedAt: string | null;
+                        rejectionReason: string | null;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        createdById: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** @description Null until 3 learners rated. */
+                        ratingAvg: number | null;
+                        ratingCount: number;
+                        enrolmentCount: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10194,6 +10687,53 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The course, back to DRAFT. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        ownerType: "USER" | "ORG";
+                        ownerId: string;
+                        slug: string;
+                        slugLocked: boolean;
+                        title: string;
+                        subtitle: string | null;
+                        description: string;
+                        categoryId: string;
+                        /** @enum {string} */
+                        level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                        language: string;
+                        tags: string[];
+                        /** @description Integer paise as a decimal string. */
+                        pricePaise: string;
+                        thumbnailAssetId: string | null;
+                        promoVideoAssetId: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** Format: date-time */
+                        flaggedAt: string | null;
+                        flagReason: string | null;
+                        /** Format: date-time */
+                        submittedAt: string | null;
+                        rejectionReason: string | null;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        createdById: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** @description Null until 3 learners rated. */
+                        ratingAvg: number | null;
+                        ratingCount: number;
+                        enrolmentCount: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10225,6 +10765,53 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The archived course. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        ownerType: "USER" | "ORG";
+                        ownerId: string;
+                        slug: string;
+                        slugLocked: boolean;
+                        title: string;
+                        subtitle: string | null;
+                        description: string;
+                        categoryId: string;
+                        /** @enum {string} */
+                        level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                        language: string;
+                        tags: string[];
+                        /** @description Integer paise as a decimal string. */
+                        pricePaise: string;
+                        thumbnailAssetId: string | null;
+                        promoVideoAssetId: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** Format: date-time */
+                        flaggedAt: string | null;
+                        flagReason: string | null;
+                        /** Format: date-time */
+                        submittedAt: string | null;
+                        rejectionReason: string | null;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        createdById: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** @description Null until 3 learners rated. */
+                        ratingAvg: number | null;
+                        ratingCount: number;
+                        enrolmentCount: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10256,6 +10843,36 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Sections with their lessons, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sections: {
+                            id: string;
+                            title: string;
+                            position: number;
+                            lessons: {
+                                id: string;
+                                sectionId: string;
+                                title: string;
+                                /** @enum {string} */
+                                type: "VIDEO" | "ARTICLE" | "QUIZ" | "RESOURCE";
+                                position: number;
+                                isFreePreview: boolean;
+                                isRequired: boolean;
+                                videoAssetId: string | null;
+                                durationSec: number | null;
+                                articleBody: string | null;
+                                resourceAssetId: string | null;
+                                quizId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10297,6 +10914,36 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The curriculum in its new order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sections: {
+                            id: string;
+                            title: string;
+                            position: number;
+                            lessons: {
+                                id: string;
+                                sectionId: string;
+                                title: string;
+                                /** @enum {string} */
+                                type: "VIDEO" | "ARTICLE" | "QUIZ" | "RESOURCE";
+                                position: number;
+                                isFreePreview: boolean;
+                                isRequired: boolean;
+                                videoAssetId: string | null;
+                                durationSec: number | null;
+                                articleBody: string | null;
+                                resourceAssetId: string | null;
+                                quizId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10334,6 +10981,34 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The new, empty section. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        position: number;
+                        lessons: {
+                            id: string;
+                            sectionId: string;
+                            title: string;
+                            /** @enum {string} */
+                            type: "VIDEO" | "ARTICLE" | "QUIZ" | "RESOURCE";
+                            position: number;
+                            isFreePreview: boolean;
+                            isRequired: boolean;
+                            videoAssetId: string | null;
+                            durationSec: number | null;
+                            articleBody: string | null;
+                            resourceAssetId: string | null;
+                            quizId: string | null;
+                        }[];
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10366,6 +11041,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10404,6 +11086,34 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The section with its lessons. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        position: number;
+                        lessons: {
+                            id: string;
+                            sectionId: string;
+                            title: string;
+                            /** @enum {string} */
+                            type: "VIDEO" | "ARTICLE" | "QUIZ" | "RESOURCE";
+                            position: number;
+                            isFreePreview: boolean;
+                            isRequired: boolean;
+                            videoAssetId: string | null;
+                            durationSec: number | null;
+                            articleBody: string | null;
+                            resourceAssetId: string | null;
+                            quizId: string | null;
+                        }[];
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10452,6 +11162,29 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The new lesson. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        sectionId: string;
+                        title: string;
+                        /** @enum {string} */
+                        type: "VIDEO" | "ARTICLE" | "QUIZ" | "RESOURCE";
+                        position: number;
+                        isFreePreview: boolean;
+                        isRequired: boolean;
+                        videoAssetId: string | null;
+                        durationSec: number | null;
+                        articleBody: string | null;
+                        resourceAssetId: string | null;
+                        quizId: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10484,6 +11217,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10529,6 +11269,29 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The updated lesson. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        sectionId: string;
+                        title: string;
+                        /** @enum {string} */
+                        type: "VIDEO" | "ARTICLE" | "QUIZ" | "RESOURCE";
+                        position: number;
+                        isFreePreview: boolean;
+                        isRequired: boolean;
+                        videoAssetId: string | null;
+                        durationSec: number | null;
+                        articleBody: string | null;
+                        resourceAssetId: string | null;
+                        quizId: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11495,6 +12258,31 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The quiz with its correct options marked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        lessonId: string;
+                        passPct: number;
+                        questions: {
+                            id: string;
+                            prompt: string;
+                            /** @enum {string} */
+                            kind: "SINGLE" | "MULTIPLE";
+                            position: number;
+                            options: {
+                                id: string;
+                                text: string;
+                                isCorrect: boolean;
+                            }[];
+                        }[];
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11545,6 +12333,31 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The saved quiz. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        lessonId: string;
+                        passPct: number;
+                        questions: {
+                            id: string;
+                            prompt: string;
+                            /** @enum {string} */
+                            kind: "SINGLE" | "MULTIPLE";
+                            position: number;
+                            options: {
+                                id: string;
+                                text: string;
+                                isCorrect: boolean;
+                            }[];
+                        }[];
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11577,6 +12390,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -12109,6 +12929,31 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The review with its reply. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        rating: number;
+                        body: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        reply: string | null;
+                        /** Format: date-time */
+                        repliedAt: string | null;
+                        author: {
+                            handle: string | null;
+                            displayName: string;
+                            avatarAssetId: string | null;
+                        };
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {

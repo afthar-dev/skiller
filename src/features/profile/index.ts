@@ -1,4 +1,8 @@
 export { ProfileHeader } from "./profile-header";
+export { LiveProfileHeader } from "./live-profile-header";
+export { ProfileImagesForm } from "./profile-images-form";
+export { useAssetImage } from "./use-asset-image";
+export { ProfileAvatar } from "./profile-image";
 export { ProfileSections } from "./profile-sections";
 export { ProfileActions } from "./profile-actions";
 export { FollowButton } from "./follow-button";

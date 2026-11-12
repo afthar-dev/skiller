@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ProfileActions, ProfileHeader, ProfileSections } from "@/features/profile";
+import { LiveProfileHeader, ProfileActions, ProfileSections } from "@/features/profile";
 import { getPublicProfile } from "@/features/profile/server";
 import type { PublicProfile } from "@/features/profile";
 import { env } from "@/lib/env";
@@ -51,7 +51,7 @@ export default async function ProfilePage({ params }: Props) {
   return (
     <article className="mx-auto w-full max-w-3xl pb-10 sm:px-6 sm:pt-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(profile) }} />
-      <ProfileHeader profile={profile} actions={<ProfileActions handle={profile.handle} />} />
+      <LiveProfileHeader profile={profile} actions={<ProfileActions handle={profile.handle} />} />
       <ProfileSections profile={profile} />
     </article>
   );

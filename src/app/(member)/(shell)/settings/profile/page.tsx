@@ -3,7 +3,7 @@
 import { Empty, ErrorState, Loading } from "@/components/page-states";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSession } from "@/features/auth";
-import { EditBasicsForm, EditListForm, useProfile } from "@/features/profile";
+import { EditBasicsForm, EditListForm, ProfileImagesForm, useProfile } from "@/features/profile";
 
 const TABS = [
   { value: "basics", label: "Basics" },
@@ -36,7 +36,10 @@ export default function EditProfilePage() {
             ))}
           </TabsList>
           <TabsContent value="basics" className="pt-4">
-            <EditBasicsForm profile={profile.data} />
+            <div className="flex flex-col gap-8">
+              <ProfileImagesForm />
+              <EditBasicsForm profile={profile.data} />
+            </div>
           </TabsContent>
           {TABS.slice(1).map((t) => (
             <TabsContent key={t.value} value={t.value} className="pt-4">

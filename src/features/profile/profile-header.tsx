@@ -1,7 +1,7 @@
 import { BadgeCheck, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { colourFor, initials, safeHref } from "./format";
+import { colourFor, safeHref } from "./format";
+import { BannerImage, ProfileAvatar } from "./profile-image";
 import { ProfileCounts } from "./profile-counts";
 import type { PublicProfile } from "./types";
 
@@ -13,8 +13,8 @@ type HeaderProfile = Pick<
 const link =
   "rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60";
 
-/** Colour block banner, initials avatar, name and counts. No images this phase. */
-export function ProfileHeader({ profile, actions }: { profile: HeaderProfile; actions?: ReactNode }) {
+/** Banner, avatar, name and counts. Without an image (or when it fails to load) the banner is a colour block and the avatar shows initials. */
+export function ProfileHeader({ profile, actions, avatarUrl, bannerUrl }: { profile: HeaderProfile; actions?: ReactNode; avatarUrl?: string | null; bannerUrl?: string | null }) {
   const colour = colourFor(profile.handle);
   const links = (profile.links ?? []).flatMap((l) => {
     const href = safeHref(l.url);
@@ -22,14 +22,12 @@ export function ProfileHeader({ profile, actions }: { profile: HeaderProfile; ac
   });
   return (
     <header>
-      <div aria-hidden className="h-28 w-full rounded-b-xl sm:h-40 sm:rounded-xl" style={{ background: `linear-gradient(135deg, ${colour}, hsl(0 0% 12%))` }} />
+      <div aria-hidden className="relative h-28 w-full overflow-hidden rounded-b-xl sm:h-40 sm:rounded-xl" style={{ background: `linear-gradient(135deg, ${colour}, hsl(0 0% 12%))` }}>
+        {bannerUrl && <BannerImage url={bannerUrl} />}
+      </div>
       <div className="px-4 sm:px-0">
         <div className="-mt-10 flex items-end justify-between gap-3">
-          <Avatar className="size-20 border-4 border-background text-2xl" aria-hidden>
-            <AvatarFallback className="font-display font-bold text-white" style={{ backgroundColor: colour }}>
-              {initials(profile.displayName)}
-            </AvatarFallback>
-          </Avatar>
+          <ProfileAvatar url={avatarUrl} name={profile.displayName} handle={profile.handle} />
           {actions}
         </div>
         <h1 className="mt-3 font-display text-2xl font-bold break-words">{profile.displayName}</h1>

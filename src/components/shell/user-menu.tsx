@@ -2,7 +2,7 @@
 
 import { LogOut, Settings, UserRound } from "lucide-react";
 import Link from "next/link";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useSession } from "@/features/auth";
+import { useAssetImage } from "@/features/profile";
 import { navItems } from "./nav-items";
 
 function initials(name: string): string {
@@ -23,6 +24,7 @@ function initials(name: string): string {
 
 export function UserMenu() {
   const { me, signOut } = useSession();
+  const avatarUrl = useAssetImage(me?.profile.avatarAssetId, "256");
   if (!me) return null;
   const extra = navItems(me).filter((i) => i.label === "Studio" || i.label === "Admin");
 
@@ -33,6 +35,7 @@ export function UserMenu() {
         className="rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
       >
         <Avatar>
+          {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
           {/* Initials are generated content, so the button's visible label stays empty and its aria-label is the whole name. */}
           <AvatarFallback
             data-initials={initials(me.profile.displayName)}
