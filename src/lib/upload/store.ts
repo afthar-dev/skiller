@@ -30,6 +30,12 @@ export class UploadStore {
     this.emit();
   }
 
+  /** Whether any slot is still sending bytes from this browser (processing happens on the server, so it does not count). */
+  hasUploading(): boolean {
+    for (const s of this.slots.values()) if (s.state === "uploading") return true;
+    return false;
+  }
+
   reset(slot: string): void {
     if (this.slots.delete(slot)) this.emit();
   }

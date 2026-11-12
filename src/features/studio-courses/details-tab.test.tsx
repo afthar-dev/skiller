@@ -1,12 +1,18 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() }));
 vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<typeof import("@/lib/api")>("@/lib/api")), api }));
 vi.mock("@/features/auth", () => ({ useSession: () => ({ status: "signedIn", me: { profile: { handle: "ada" } } }) }));
-const uploads = vi.hoisted(() => ({ bySlot: {} as Record<string, unknown>, idle: null as unknown }));
-vi.mock("@/lib/upload", () => ({ useUpload: (o: { slot: string }) => uploads.bySlot[o.slot] ?? uploads.idle }));
+type UploadOptions = { slot: string; onReady?: (assetId: string, urls: null) => unknown };
+const uploads = vi.hoisted(() => ({ bySlot: {} as Record<string, unknown>, idle: null as unknown, options: {} as Record<string, UploadOptions> }));
+vi.mock("@/lib/upload", () => ({
+  useUpload: (o: UploadOptions) => {
+    uploads.options[o.slot] = o;
+    return uploads.bySlot[o.slot] ?? uploads.idle;
+  },
+}));
 
 import { DetailsTab } from "./details-tab";
 import { categories, course, fail, ok, renderWithClient, upload, wire } from "@/test/studio-support";
@@ -26,6 +32,7 @@ beforeEach(() => {
   data = course();
   uploads.idle = upload("idle");
   uploads.bySlot = {};
+  uploads.options = {};
 });
 
 describe("course details autosave", () => {
@@ -105,14 +112,13 @@ describe("course details autosave", () => {
     await waitFor(() => expect(api.PATCH).toHaveBeenCalledWith("/v1/studio/courses/{id}", { params: { path: { id: "c1" } }, body: { tags: ["motion", "after effects"] } }));
   });
 
-  it("sets the thumbnail only once the upload is READY", async () => {
+  it("sets the thumbnail when the engine reports the upload READY, not while it is processing", async () => {
     routes((body) => ok({ ...data, ...body }));
     uploads.bySlot["course-c1-thumbnail"] = upload("processing", "img-1");
-    const view = renderWithClient(<DetailsTab courseId="c1" />);
+    renderWithClient(<DetailsTab courseId="c1" />);
     await screen.findByLabelText("Title");
     expect(api.PATCH).not.toHaveBeenCalled();
-    uploads.bySlot["course-c1-thumbnail"] = upload("ready", "img-1");
-    view.rerenderWithClient(<DetailsTab courseId="c1" />);
+    await act(async () => void (await uploads.options["course-c1-thumbnail"].onReady?.("img-1", null)));
     await waitFor(() => expect(api.PATCH).toHaveBeenCalledWith("/v1/studio/courses/{id}", { params: { path: { id: "c1" } }, body: { thumbnailAssetId: "img-1" } }));
   });
 

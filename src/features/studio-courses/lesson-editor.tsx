@@ -42,7 +42,7 @@ function useLessonFields(courseId: string, lessonId: string) {
   return { save, fail, state: (f: string): SaveState => states[f] ?? IDLE, issues: (f: string): MarkdownIssue[] => issues[f] ?? [] };
 }
 
-/** The editor for one lesson, by kind. Media is attached only when the API reports the upload READY (UploadField calls back at that moment and no earlier). */
+/** The editor for one lesson, by kind. Media is attached only when the API reports the upload READY: the upload engine calls back at that moment and no earlier, whether or not this editor is still open. */
 export function LessonEditor({ course, lesson, readOnly }: { course: StudioCourse; lesson: Lesson; readOnly: boolean }) {
   const fields = useLessonFields(course.id, lesson.id);
   const orgId = course.ownerType === "ORG" ? course.ownerId : undefined;
@@ -87,8 +87,8 @@ export function LessonEditor({ course, lesson, readOnly }: { course: StudioCours
               accept={VIDEO_TYPES}
               maxBytes={5 * GB}
               label={lesson.videoAssetId ? "Replace video" : "Upload video"}
-              hint="MP4, MOV or WebM, up to 5 GB. You can leave this page while it uploads."
-              onReady={(assetId) => void fields.save("videoAssetId", { videoAssetId: assetId })}
+              hint="MP4, MOV or WebM, up to 5 GB. Keep this tab open while it uploads. You can move around Skiller meanwhile, and the video is added to this lesson once it is ready."
+              onReady={(assetId) => fields.save("videoAssetId", { videoAssetId: assetId })}
             />
           )}
         </div>
@@ -110,7 +110,7 @@ export function LessonEditor({ course, lesson, readOnly }: { course: StudioCours
               maxBytes={100 * 1024 * 1024}
               label={lesson.resourceAssetId ? "Replace file" : "Upload file"}
               hint="PDF or ZIP, up to 100 MB."
-              onReady={(assetId) => void fields.save("resourceAssetId", { resourceAssetId: assetId })}
+              onReady={(assetId) => fields.save("resourceAssetId", { resourceAssetId: assetId })}
             />
           )}
         </div>

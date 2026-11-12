@@ -55,7 +55,7 @@ export function ProfileImagesForm() {
           maxBytes={MAX_IMAGE_BYTES}
           label={me.profile.avatarAssetId ? "Replace avatar" : "Upload avatar"}
           hint="JPEG, PNG or WebP, up to 10 MB. Shown as a circle."
-          onReady={(assetId) => void attach({ avatarAssetId: assetId })}
+          onReady={(assetId) => attach({ avatarAssetId: assetId })}
         />
       </div>
 
@@ -78,7 +78,7 @@ export function ProfileImagesForm() {
           maxBytes={MAX_IMAGE_BYTES}
           label={me.profile.bannerAssetId ? "Replace banner" : "Upload banner"}
           hint="JPEG, PNG or WebP, up to 10 MB. A wide picture works best."
-          onReady={(assetId) => void attach({ bannerAssetId: assetId })}
+          onReady={(assetId) => attach({ bannerAssetId: assetId })}
         />
       </div>
 

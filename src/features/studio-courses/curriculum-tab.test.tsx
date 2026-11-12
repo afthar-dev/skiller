@@ -7,8 +7,14 @@ vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<typeof import("@/l
 vi.mock("@/features/auth", () => ({ useSession: () => ({ status: "signedIn", me: { profile: { handle: "ada" } } }) }));
 
 // One mock per upload slot: the tests decide what the engine would report.
-const uploads = vi.hoisted(() => ({ bySlot: {} as Record<string, unknown>, idle: null as unknown }));
-vi.mock("@/lib/upload", () => ({ useUpload: (o: { slot: string }) => uploads.bySlot[o.slot] ?? uploads.idle }));
+type UploadOptions = { slot: string; onReady?: (assetId: string, urls: null) => unknown };
+const uploads = vi.hoisted(() => ({ bySlot: {} as Record<string, unknown>, idle: null as unknown, options: {} as Record<string, UploadOptions> }));
+vi.mock("@/lib/upload", () => ({
+  useUpload: (o: UploadOptions) => {
+    uploads.options[o.slot] = o;
+    return uploads.bySlot[o.slot] ?? uploads.idle;
+  },
+}));
 
 // Captures each DndContext's drop handler, so a drop can be simulated without a pointer.
 const dnd = vi.hoisted(() => ({ drops: {} as Record<string, (e: unknown) => void> }));
@@ -45,6 +51,7 @@ beforeEach(() => {
   tree = curriculum();
   uploads.idle = upload("idle");
   uploads.bySlot = {};
+  uploads.options = {};
   dnd.drops = {};
   routes();
 });
@@ -123,31 +130,44 @@ describe("curriculum: structure", () => {
 });
 
 describe("curriculum: media lessons attach only READY assets", () => {
-  it("a video is attached when the upload is READY and not while it is processing", async () => {
+  const ready = (slot: string, assetId: string) => act(async () => void (await uploads.options[slot].onReady?.(assetId, null)));
+
+  it("a video is attached when the engine reports it READY, and not while it is processing", async () => {
     routes({ "PATCH /v1/studio/courses/{id}/lessons/{lessonId}": () => ok(lesson("l1", "s1", { type: "VIDEO", videoAssetId: "asset-1" })) });
     uploads.bySlot["lesson-l1-video"] = upload("processing", "asset-1");
-    const view = renderWithClient(<CurriculumTab courseId="c1" />);
+    renderWithClient(<CurriculumTab courseId="c1" />);
     const row = await screen.findByRole("listitem", { name: "Lesson Intro" });
     await userEvent.click(within(row).getByRole("button", { name: "Edit" }));
     expect(await within(row).findByText(/processing your file/i)).toBeInTheDocument();
     expect(api.PATCH).not.toHaveBeenCalled();
 
-    uploads.bySlot["lesson-l1-video"] = upload("ready", "asset-1");
-    view.rerenderWithClient(<CurriculumTab courseId="c1" />);
+    await ready("lesson-l1-video", "asset-1");
     await waitFor(() => expect(api.PATCH).toHaveBeenCalledWith("/v1/studio/courses/{id}/lessons/{lessonId}", { params: { path: { id: "c1", lessonId: "l1" } }, body: { videoAssetId: "asset-1" } }));
     expect(api.PATCH).toHaveBeenCalledTimes(1);
+  });
+
+  it("a video is attached even when the lesson's editor was closed before processing ended", async () => {
+    routes({ "PATCH /v1/studio/courses/{id}/lessons/{lessonId}": () => ok(lesson("l1", "s1", { type: "VIDEO", videoAssetId: "asset-1" })) });
+    renderWithClient(<CurriculumTab courseId="c1" />);
+    const row = await screen.findByRole("listitem", { name: "Lesson Intro" });
+    await userEvent.click(within(row).getByRole("button", { name: "Edit" }));
+    await within(row).findByLabelText("Upload video");
+    const onReady = uploads.options["lesson-l1-video"].onReady!;
+    await userEvent.click(within(row).getByRole("button", { name: /^(Close|Done|Edit)/ }));
+    await waitFor(() => expect(within(row).queryByLabelText("Upload video")).not.toBeInTheDocument());
+    await act(async () => void (await onReady("asset-1", null)));
+    await waitFor(() => expect(api.PATCH).toHaveBeenCalledWith("/v1/studio/courses/{id}/lessons/{lessonId}", { params: { path: { id: "c1", lessonId: "l1" } }, body: { videoAssetId: "asset-1" } }));
   });
 
   it("a resource file is attached once READY", async () => {
     routes({ "PATCH /v1/studio/courses/{id}/lessons/{lessonId}": () => ok(lesson("l3", "s2", { type: "RESOURCE", resourceAssetId: "asset-9" })) });
     uploads.bySlot["lesson-l3-resource"] = upload("uploading");
-    const view = renderWithClient(<CurriculumTab courseId="c1" />);
+    renderWithClient(<CurriculumTab courseId="c1" />);
     const row = await screen.findByRole("listitem", { name: "Lesson Slides" });
     await userEvent.click(within(row).getByRole("button", { name: "Edit" }));
     expect(await within(row).findByRole("progressbar")).toBeInTheDocument();
     expect(api.PATCH).not.toHaveBeenCalled();
-    uploads.bySlot["lesson-l3-resource"] = upload("ready", "asset-9");
-    view.rerenderWithClient(<CurriculumTab courseId="c1" />);
+    await ready("lesson-l3-resource", "asset-9");
     await waitFor(() => expect(api.PATCH).toHaveBeenCalledWith("/v1/studio/courses/{id}/lessons/{lessonId}", { params: { path: { id: "c1", lessonId: "l3" } }, body: { resourceAssetId: "asset-9" } }));
   });
 

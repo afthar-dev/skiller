@@ -461,3 +461,70 @@ describe("UploadEngine", () => {
     });
   });
 });
+
+describe("attaching a finished upload", () => {
+  const quick = () => new UploadEngine({ backoffMs: () => 0, pollMs: 5 });
+
+  it("runs onReady from the engine when the asset is READY, with nothing mounted, and frees the slot afterwards", async () => {
+    serve(1);
+    FakeXHR.auto = (x) => x.respond(200, '"e1"');
+    get.mockResolvedValue(asset("READY", { urls: { "256": "https://cdn.test/a.webp" } }));
+    const onReady = vi.fn(async () => {});
+    const engine = quick();
+    await engine.start("s", fileOf(5), request, onReady);
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(onReady).toHaveBeenCalledWith("asset-1", { "256": "https://cdn.test/a.webp" });
+    // handled: the slot is empty again, so a screen that mounts later has nothing to attach a second time
+    expect(engine.store.get("s").state).toBe("idle");
+    expect(engine.store.get("s").assetId).toBeNull();
+  });
+
+  it("is not called while the asset is still processing", async () => {
+    serve(1);
+    FakeXHR.auto = (x) => x.respond(200, '"e1"');
+    get.mockResolvedValueOnce(asset("PROCESSING")).mockResolvedValue(asset("READY"));
+    const onReady = vi.fn();
+    await quick().start("s", fileOf(5), request, onReady);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
+  it("frees the slot even when attaching throws, and never calls onReady for a failed or cancelled upload", async () => {
+    serve(1);
+    FakeXHR.auto = (x) => x.respond(200, '"e1"');
+    get.mockResolvedValue(asset("READY"));
+    const engine = quick();
+    await engine.start("s", fileOf(5), request, () => Promise.reject(new Error("attach failed")));
+    expect(engine.store.get("s").state).toBe("idle");
+
+    get.mockReset();
+    get.mockResolvedValue(asset("FAILED"));
+    const onReady = vi.fn();
+    await engine.start("s2", fileOf(5, "b.mp4"), request, onReady);
+    expect(engine.store.get("s2").state).toBe("failed");
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it("a cancel that lands while the upload is being completed is ignored: the asset is not deleted and still gets attached", async () => {
+    serve(1);
+    del.mockResolvedValue({ data: undefined, response: { ok: true, status: 204 } });
+    let finishComplete: (v: unknown) => void = () => {};
+    post.mockImplementation(async (path: string) => {
+      if (path === "/v1/media/uploads") return ok({ assetId: "asset-1", partSize: PART, partUrls: partUrls(1) }, 201);
+      if (path === "/v1/media/uploads/{id}/complete") return new Promise((r) => (finishComplete = r));
+      throw new Error(`unexpected ${path}`);
+    });
+    FakeXHR.auto = (x) => x.respond(200, '"e1"');
+    get.mockResolvedValue(asset("READY"));
+    const onReady = vi.fn();
+    const engine = quick();
+    const done = engine.start("s", fileOf(5), request, onReady);
+    await until(() => calls("/v1/media/uploads/{id}/complete").length === 1);
+    engine.cancel("s");
+    await flush();
+    expect(del).not.toHaveBeenCalled();
+    finishComplete(asset("PROCESSING"));
+    await done;
+    expect(onReady).toHaveBeenCalledWith("asset-1", null);
+  });
+});

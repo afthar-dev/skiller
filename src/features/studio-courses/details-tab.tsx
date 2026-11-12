@@ -178,7 +178,7 @@ function DetailsForm({ course }: { course: StudioCourse }) {
               maxBytes={10 * 1024 * 1024}
               label={course.thumbnailAssetId ? "Replace thumbnail" : "Upload thumbnail"}
               hint="JPEG, PNG or WebP, up to 10 MB. A 16:9 picture fits best."
-              onReady={(assetId) => void fields.save("thumbnailAssetId", { thumbnailAssetId: assetId })}
+              onReady={(assetId) => fields.save("thumbnailAssetId", { thumbnailAssetId: assetId })}
             />
           )}
         </div>
@@ -197,7 +197,7 @@ function DetailsForm({ course }: { course: StudioCourse }) {
               maxBytes={GB / 2}
               label={course.promoVideoAssetId ? "Replace trailer" : "Upload trailer"}
               hint="MP4, MOV or WebM, up to 5 minutes and 500 MB. Optional."
-              onReady={(assetId) => void fields.save("promoVideoAssetId", { promoVideoAssetId: assetId })}
+              onReady={(assetId) => fields.save("promoVideoAssetId", { promoVideoAssetId: assetId })}
             />
           )}
         </div>

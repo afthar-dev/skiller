@@ -75,7 +75,62 @@ describe("UploadField", () => {
     act(() => FakeXHR.all[0].respond(200));
     await waitFor(() => expect(onReady).toHaveBeenCalledWith("asset-1", { "256": "https://cdn.test/a.webp" }));
     expect(onReady).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText("Your file is ready.")).toBeInTheDocument();
+    // attached: the field is empty again instead of claiming a file that may be removed later
+    expect(await screen.findByLabelText("Thumbnail")).toBeInTheDocument();
+  });
+
+  it("does not attach a finished upload again when the field is shown again (Remove sticks after a remount)", async () => {
+    get.mockResolvedValue(ok({ id: "asset-1", status: "READY", urls: null }));
+    const onReady = vi.fn();
+    function Page() {
+      const [shown, setShown] = useState(true);
+      return (
+        <>
+          <button onClick={() => setShown((s) => !s)}>toggle</button>
+          {shown && <UploadField purpose="avatar" slot="profile-avatar" accept="image/*" onReady={onReady} label="Avatar" />}
+        </>
+      );
+    }
+    render(
+      <UploadProvider engine={engine()}>
+        <Page />
+      </UploadProvider>,
+    );
+    await userEvent.upload(screen.getByLabelText("Avatar"), png());
+    await waitFor(() => expect(FakeXHR.all).toHaveLength(1));
+    act(() => FakeXHR.all[0].respond(200));
+    await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
+    // the member removes the picture elsewhere, leaves this page and comes back
+    await userEvent.click(screen.getByText("toggle"));
+    await userEvent.click(screen.getByText("toggle"));
+    expect(await screen.findByLabelText("Avatar")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 60));
+    expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
+  it("attaches the finished upload even though the field was closed when processing ended", async () => {
+    get.mockResolvedValue(ok({ id: "asset-1", status: "READY", urls: null }));
+    const onReady = vi.fn();
+    function Page() {
+      const [shown, setShown] = useState(true);
+      return (
+        <>
+          <button onClick={() => setShown((s) => !s)}>toggle</button>
+          {shown && <UploadField purpose="thumbnail" slot="lesson-video" accept="image/*" onReady={onReady} label="Video" />}
+        </>
+      );
+    }
+    render(
+      <UploadProvider engine={engine()}>
+        <Page />
+      </UploadProvider>,
+    );
+    await userEvent.upload(screen.getByLabelText("Video"), png());
+    await waitFor(() => expect(FakeXHR.all).toHaveLength(1));
+    await userEvent.click(screen.getByText("toggle")); // the editor is collapsed
+    act(() => FakeXHR.all[0].respond(200));
+    await waitFor(() => expect(onReady).toHaveBeenCalledWith("asset-1", null));
+    expect(onReady).toHaveBeenCalledTimes(1);
   });
 
   it("tells the member the file is processing between the upload and READY", async () => {

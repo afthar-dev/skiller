@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useUpload, type UseUploadOptions } from "@/lib/upload";
 
 export type UploadFieldProps = Omit<UseUploadOptions, "slot"> & {
-  /** Called once per finished upload, when the API reports the asset READY. */
-  onReady(assetId: string, urls: Record<string, string> | null): void;
+  /** Called once per finished upload, when the API reports the asset READY. The upload engine calls it, so it still happens if this field is closed by then. */
+  onReady(assetId: string, urls: Record<string, string> | null): unknown;
   label?: string;
   /** Names the upload so that leaving this screen and coming back shows the one still running. */
   slot?: string;
@@ -16,16 +16,9 @@ export type UploadFieldProps = Omit<UseUploadOptions, "slot"> & {
 
 /** Pick a file, watch it go up, wait for processing. The upload keeps running if the member leaves the page. */
 export function UploadField({ onReady, label = "Choose a file", hint, slot, ...options }: UploadFieldProps) {
-  const upload = useUpload({ ...options, slot });
+  const upload = useUpload({ ...options, slot, onReady });
   const inputId = useId();
-  const reported = useRef<string | null>(null);
   const percent = Math.round(upload.progress * 100);
-
-  useEffect(() => {
-    if (upload.state !== "ready" || !upload.assetId || reported.current === upload.assetId) return;
-    reported.current = upload.assetId;
-    onReady(upload.assetId, upload.urls);
-  }, [upload.state, upload.assetId, upload.urls, onReady]);
 
   return (
     <div className="flex flex-col gap-2">

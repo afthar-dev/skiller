@@ -29,6 +29,9 @@ export type EngineOptions = {
 
 const MAX_RESIGN = 1000;
 
+/** What to do with a finished upload, e.g. attach it to a lesson. Runs once, from the engine, whether or not the screen that started it is still open. */
+export type OnReady = (assetId: string, urls: Record<string, string> | null) => unknown;
+
 /** A failure with a sentence that is already fit for the member. */
 class UploadError extends Error {}
 const aborted = () => new DOMException("Upload cancelled", "AbortError");
@@ -114,6 +117,8 @@ type AssetState = { status?: string; urls?: Record<string, string> | null };
 export class UploadEngine {
   readonly store = new UploadStore();
   private jobs = new Map<string, AbortController>();
+  /** Slots whose upload is being completed: that request cannot be taken back, so a cancel has to wait for the outcome. */
+  private completing = new Set<string>();
   /** The stored-upload key of the file each slot is sending, so a cancel can forget it. */
   private fingerprints = new Map<string, string>();
   private concurrency: number;
@@ -128,12 +133,15 @@ export class UploadEngine {
     this.pollMs = options.pollMs ?? 3000;
   }
 
-  /** Starts (or resumes) an upload in `slot`; a running upload in the same slot is stopped first. Resolves when this upload has ended, stopped or been cancelled. */
-  start(slot: string, file: File, request: UploadRequest): Promise<void> {
+  /**
+   * Starts (or resumes) an upload in `slot`; a running upload in the same slot is stopped first. Resolves when this upload has ended, stopped or been
+   * cancelled. `onReady` runs once when the API reports the asset READY; the slot is then emptied, so nothing attaches the same asset twice.
+   */
+  start(slot: string, file: File, request: UploadRequest, onReady?: OnReady): Promise<void> {
     this.jobs.get(slot)?.abort();
     const ctl = new AbortController();
     this.jobs.set(slot, ctl);
-    return this.run(slot, file, request, ctl).finally(() => {
+    return this.run(slot, file, request, ctl, onReady).finally(() => {
       if (this.jobs.get(slot) === ctl) this.jobs.delete(slot);
     });
   }
@@ -143,6 +151,8 @@ export class UploadEngine {
    * pending uploads until it expires). The upload is gone, so choosing the same file again starts a new one. A finished upload is left alone.
    */
   cancel(slot: string): void {
+    // Completing cannot be undone from here (the API may already have claimed the upload): let it run, the asset gets attached as usual.
+    if (this.completing.has(slot)) return;
     const ctl = this.jobs.get(slot);
     const { state, assetId } = this.store.get(slot);
     const fingerprint = this.fingerprints.get(slot);
@@ -171,7 +181,7 @@ export class UploadEngine {
     this.jobs.clear();
   }
 
-  private async run(slot: string, file: File, request: UploadRequest, ctl: AbortController): Promise<void> {
+  private async run(slot: string, file: File, request: UploadRequest, ctl: AbortController, onReady?: OnReady): Promise<void> {
     const { signal } = ctl;
     const set = (patch: Partial<UploadSnapshot>) => {
       if (!signal.aborted) this.store.set(slot, patch);
@@ -187,22 +197,25 @@ export class UploadEngine {
       if (opened.kind === "known") {
         // This file was already uploaded in an earlier visit: just follow its processing.
         set({ state: "processing", progress: 1, assetId: opened.assetId });
-        return await this.follow(opened.assetId, opened.asset, fingerprint, signal, set);
+        return await this.follow(opened.assetId, opened.asset, fingerprint, signal, set, slot, onReady);
       }
       const session = opened.session;
       set({ assetId: session.assetId });
       await this.sendParts(session, file, fingerprint, signal, set);
 
       let completed: AssetState;
+      set({ state: "processing", progress: 1 });
+      this.completing.add(slot);
       try {
         completed = await this.complete(session);
       } catch (e) {
         // The API no longer agrees with what was stored (bad ETags, missing object): do not resume from it again.
         if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429) savedUploads.clear(fingerprint);
         throw e;
+      } finally {
+        this.completing.delete(slot);
       }
-      set({ state: "processing", progress: 1 });
-      await this.follow(session.assetId, completed, fingerprint, signal, set);
+      await this.follow(session.assetId, completed, fingerprint, signal, set, slot, onReady);
     } catch (e) {
       if (signal.aborted) return;
       set({ state: "failed", error: e instanceof UploadError ? e.message : friendlyMessage(e) });
@@ -402,6 +415,20 @@ export class UploadEngine {
     return unwrap(await api.POST("/v1/media/uploads/{id}/complete", { params, body: { parts } }));
   }
 
+  /**
+   * Hands a READY asset to its owner exactly once, then empties the slot: the slot is the only record that this upload exists, so once it has
+   * been handled a screen that mounts later finds nothing to attach (a removed picture stays removed). The handler deals with its own failures.
+   */
+  private async deliver(slot: string, signal: AbortSignal, assetId: string, urls: Record<string, string> | null, onReady?: OnReady): Promise<void> {
+    if (!onReady || signal.aborted) return;
+    try {
+      await onReady(assetId, urls);
+    } catch {
+      // Whoever attaches reports its own errors; the upload itself is done.
+    }
+    if (!signal.aborted) this.store.reset(slot);
+  }
+
   /** Follows the asset until the API says READY or FAILED, asking every `pollMs`. */
   private async follow(
     assetId: string,
@@ -409,12 +436,16 @@ export class UploadEngine {
     fingerprint: string,
     signal: AbortSignal,
     set: (patch: Partial<UploadSnapshot>) => void,
+    slot: string,
+    onReady?: OnReady,
   ): Promise<void> {
     let current = first;
     for (;;) {
       if (current.status === "READY") {
         savedUploads.clear(fingerprint);
-        return set({ state: "ready", progress: 1, assetId, error: null, urls: current.urls ?? null });
+        const urls = current.urls ?? null;
+        set({ state: "ready", progress: 1, assetId, error: null, urls });
+        return await this.deliver(slot, signal, assetId, urls, onReady);
       }
       if (current.status === "FAILED") {
         savedUploads.clear(fingerprint);

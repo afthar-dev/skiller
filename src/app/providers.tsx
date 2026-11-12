@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, E2eHook, StepUpDialog } from "@/features/auth";
 import { makeQueryClient } from "@/lib/api";
+import { UploadProvider } from "@/lib/upload";
 
 export function Providers({ children }: { children: ReactNode }) {
   // One client per browser session; created lazily so it is never shared between server requests.
@@ -14,7 +15,8 @@ export function Providers({ children }: { children: ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          {children}
+          {/* Above every layout, so an upload keeps going between the member and studio areas. */}
+          <UploadProvider>{children}</UploadProvider>
           <StepUpDialog />
           <E2eHook />
           <Toaster />
