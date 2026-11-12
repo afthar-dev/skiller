@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, BookOpen, Ticket, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BookOpen, Ticket, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -19,6 +19,7 @@ type StudioItem = { label: string; href: string; icon: LucideIcon };
 /** The Studio's own navigation. Gigs and reels join as they are built. */
 export const STUDIO_NAV: StudioItem[] = [
   { label: "Courses", href: "/studio", icon: BookOpen },
+  { label: "Earnings", href: "/studio/earnings", icon: Wallet },
   { label: "Coupons", href: "/studio/coupons", icon: Ticket },
 ];
 

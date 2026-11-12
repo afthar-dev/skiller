@@ -23,3 +23,21 @@ export function paiseToRupeeDecimal(paise: string): string {
   const padded = paise.padStart(3, "0");
   return `${padded.slice(0, -2).replace(/^0+(?=\d)/, "")}.${padded.slice(-2)}`;
 }
+
+/** Like `formatPaise`, for amounts that can be negative (a balance after a refund, a ledger debit): "-49950" is "-₹499.50". */
+export function formatSignedPaise(paise: string): string {
+  if (!/^-?\d+$/.test(paise)) throw new Error(`Not an amount in paise: ${JSON.stringify(paise)}`);
+  const negative = paise.startsWith("-");
+  const text = formatPaise(negative ? paise.slice(1) : paise);
+  return negative && /[1-9]/.test(paise) ? `-${text}` : text;
+}
+
+/** Basis points as a percentage, by digits: 2000 is "20", 1250 is "12.5", 5 is "0.05". */
+export function bpsToPercent(bps: number | string): string {
+  const text = String(bps);
+  if (!/^\d+$/.test(text)) throw new Error(`Not basis points: ${JSON.stringify(text)}`);
+  const padded = text.padStart(3, "0");
+  const whole = padded.slice(0, -2).replace(/^0+(?=\d)/, "");
+  const fraction = padded.slice(-2).replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole;
+}

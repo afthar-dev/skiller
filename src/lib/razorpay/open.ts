@@ -1,7 +1,7 @@
 import { loadRazorpay } from "./load";
-import type { CheckoutStarted, RazorpayResult } from "./types";
+import type { CheckoutStarted, RazorpayResult, RazorpaySubscriptionResult, SubscriptionCheckout } from "./types";
 
-export type { CheckoutStarted, RazorpayResult } from "./types";
+export type { CheckoutStarted, RazorpayResult, RazorpaySubscriptionResult, SubscriptionCheckout } from "./types";
 
 /** The one place a paise string becomes a number, because Razorpay's script takes a number. Exact below 2^53; anything else is refused. */
 function paiseToNumber(paise: string): number {
@@ -29,6 +29,30 @@ export async function openRazorpay(started: CheckoutStarted, prefill: { name?: s
         resolve({
           razorpay_payment_id: response.razorpay_payment_id,
           razorpay_order_id: response.razorpay_order_id,
+          razorpay_signature: response.razorpay_signature,
+        }),
+      modal: { ondismiss: () => resolve("dismissed") },
+    });
+    checkout.open();
+  });
+}
+
+/**
+ * Opens Razorpay Checkout for the subscription the API created (a plan purchase or an upgrade). Resolves with the payment proof, or
+ * "dismissed" when the customer closes the window. Nothing is verified from the browser: the plan changes when the server hears from Razorpay.
+ */
+export async function openRazorpaySubscription(started: Pick<SubscriptionCheckout, "keyId" | "razorpaySubscriptionId"> & { subscriptionId?: string }, prefill: { name?: string; email?: string }): Promise<RazorpaySubscriptionResult | "dismissed"> {
+  const Razorpay = await loadRazorpay();
+  return new Promise((resolve) => {
+    const checkout = new Razorpay({
+      key: started.keyId,
+      subscription_id: started.razorpaySubscriptionId,
+      name: "Skiller",
+      prefill,
+      handler: (response) =>
+        resolve({
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_subscription_id: response.razorpay_subscription_id,
           razorpay_signature: response.razorpay_signature,
         }),
       modal: { ondismiss: () => resolve("dismissed") },

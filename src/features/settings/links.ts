@@ -7,4 +7,5 @@ export const SETTINGS_LINKS = [
   { href: "/settings/notifications", label: "Notifications", description: "What we tell you about, and how" },
   { href: "/settings/privacy", label: "Privacy", description: "Blocked members and muted creators" },
   { href: "/settings/creator", label: "Creator", description: "Start selling from your Studio" },
+  { href: "/settings/plan", label: "Plan", description: "Your plan, what you use, and upgrades" },
 ] as const;

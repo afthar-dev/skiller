@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPaise, paiseToRupeeDecimal } from "./format";
+import { bpsToPercent, formatPaise, formatSignedPaise, paiseToRupeeDecimal } from "./format";
 
 describe("formatPaise", () => {
   it("shows whole rupees without decimals", () => {
@@ -36,5 +36,27 @@ describe("paiseToRupeeDecimal", () => {
   });
   it("rejects anything that is not paise", () => {
     expect(() => paiseToRupeeDecimal("1.5")).toThrow();
+  });
+});
+
+describe("formatSignedPaise", () => {
+  it("shows a debit with a minus sign and a credit as it is", () => {
+    expect(formatSignedPaise("-49950")).toBe("-₹499.50");
+    expect(formatSignedPaise("49950")).toBe("₹499.50");
+    expect(formatSignedPaise("0")).toBe("₹0");
+    expect(formatSignedPaise("-0")).toBe("₹0");
+  });
+  it("still refuses what is not a whole number of paise", () => {
+    expect(() => formatSignedPaise("--5")).toThrow();
+    expect(() => formatSignedPaise("1.5")).toThrow();
+  });
+});
+
+describe("bpsToPercent", () => {
+  it("shows basis points as a percentage", () => {
+    expect(bpsToPercent(2000)).toBe("20");
+    expect(bpsToPercent(1250)).toBe("12.5");
+    expect(bpsToPercent(5)).toBe("0.05");
+    expect(bpsToPercent("1000")).toBe("10");
   });
 });

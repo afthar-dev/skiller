@@ -1,5 +1,5 @@
 import { ApiError, fieldErrors, friendlyMessage } from "@/lib/api";
-import { formatPaise } from "@/lib/money/format";
+import { bpsToPercent, formatPaise } from "@/lib/money/format";
 import { rupeesToPaise } from "@/features/studio-courses";
 import type { Coupon } from "./types";
 
@@ -9,14 +9,6 @@ export function percentToBps(text: string): string | null {
   if (!match) return null;
   const bps = `${match[1]}${(match[2] ?? "").padEnd(2, "0")}`.replace(/^0+(?=\d)/, "");
   return bps === "0" ? null : bps;
-}
-
-/** Basis points as a percentage ("2000" to "20", "1250" to "12.5"). */
-export function bpsToPercent(bps: string): string {
-  const padded = bps.padStart(3, "0");
-  const whole = padded.slice(0, -2).replace(/^0+(?=\d)/, "");
-  const fraction = padded.slice(-2).replace(/0+$/, "");
-  return fraction ? `${whole}.${fraction}` : whole;
 }
 
 /** What a coupon takes off, in words. */
