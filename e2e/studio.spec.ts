@@ -204,7 +204,7 @@ test("a course in review is read-only in the studio", async ({ page, playwright 
   const course = await seedPublishedCourse({ price: "10000", lessons: ["article"], creator, stopAtReview: true });
   await signIn(page, creator.email, `/studio/courses/${course.id}/details`);
   await expect(page.getByText(/in review, so it is read-only/i)).toBeVisible();
-  await expect(page.getByLabel("Title")).toBeDisabled();
+  await expect(page.getByLabel("Title", { exact: true })).toBeDisabled();
   await page.getByRole("link", { name: "Curriculum" }).click();
   await expect(page.getByText(/in review and cannot be edited/i)).toBeVisible();
   await expect(page.getByRole("button", { name: "Add section" })).toHaveCount(0);

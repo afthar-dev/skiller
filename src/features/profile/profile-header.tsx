@@ -8,7 +8,8 @@ import type { PublicProfile } from "./types";
 type HeaderProfile = Pick<
   PublicProfile,
   "handle" | "displayName" | "headline" | "location" | "links" | "followersCount" | "followingCount" | "isCreator" | "verifiedAt"
->;
+> &
+  Partial<Pick<PublicProfile, "avatarUrl" | "bannerUrl">>;
 
 const link =
   "rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60";
