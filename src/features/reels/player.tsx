@@ -68,6 +68,7 @@ export function Player({ reel, preload = false, className }: Props) {
           <button
             type="button"
             onClick={togglePlay}
+            data-reel-action="play"
             aria-label={playing ? "Pause" : "Play"}
             className="absolute inset-0 grid place-items-center focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
           >
@@ -80,6 +81,7 @@ export function Player({ reel, preload = false, className }: Props) {
           <button
             type="button"
             onClick={toggleMute}
+            data-reel-action="mute"
             aria-label={muted ? "Unmute" : "Mute"}
             className="absolute top-3 right-3 grid size-11 place-items-center rounded-full bg-black/55 focus-visible:outline-2 focus-visible:outline-white"
           >

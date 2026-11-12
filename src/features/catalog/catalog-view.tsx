@@ -30,6 +30,23 @@ export async function CatalogView({ query, basePath, categoryName }: { query: Ca
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-10">
       <h1 className="font-display text-3xl font-black tracking-tight sm:text-4xl">{categoryName ?? "Courses"}</h1>
+      {!fixedCategory && (
+        <nav aria-label="What to search" className="mt-4 flex gap-2">
+          <Link
+            href="/courses"
+            aria-current="page"
+            className="inline-flex min-h-11 items-center rounded-full border border-foreground bg-foreground px-4 text-sm font-medium text-background outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+          >
+            Courses
+          </Link>
+          <Link
+            href={query.q ? `/search/reels?q=${encodeURIComponent(query.q)}` : "/search/reels"}
+            className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/60"
+          >
+            Reels
+          </Link>
+        </nav>
+      )}
       {!fixedCategory && categories.length > 0 && (
         <nav aria-label="Course categories" className="-mx-4 mt-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <ul className="flex gap-2 sm:flex-wrap">

@@ -2918,7 +2918,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record a share. Counted once per signed-in user per reel per IST day; anonymous shares are accepted but not counted. 30 a minute */
+        /** Record a share. Counted once per signed-in user per reel per IST day; anonymous shares are accepted but are not counted. 30 a minute */
         post: operations["Engagement_share"];
         delete?: never;
         options?: never;
@@ -3818,6 +3818,235 @@ export interface components {
         };
         CurrentPayoutAccount: {
             account: components["schemas"]["PayoutAccount"] | null;
+        };
+        ReelCreator: {
+            id: string;
+            handle: string | null;
+            displayName: string | null;
+            /** @description Avatar image URLs by size; null when there is none. */
+            avatar: {
+                [key: string]: string;
+            } | null;
+        };
+        ReelCourse: {
+            id: string;
+            slug: string;
+            title: string;
+            pricePaise: components["schemas"]["Money"];
+            /** @description Thumbnail URLs by size; null when there is none. */
+            thumbnail: {
+                [key: string]: string;
+            } | null;
+        };
+        ReelGig: {
+            id: string;
+            slug: string;
+            title: string;
+            /** @description Money: integer paise as a string; null when the gig has no package price. */
+            startingPricePaise: string | null;
+            /** @description Cover image URLs by size; null when there is none. */
+            cover: {
+                [key: string]: string;
+            } | null;
+        };
+        Reel: {
+            id: string;
+            /** @enum {string} */
+            status: "PROCESSING" | "PUBLISHED" | "HIDDEN" | "REMOVED" | "DELETED" | "FAILED" | "LIMIT_REACHED";
+            caption: string;
+            hashtags: string[];
+            commentsEnabled: boolean;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Only the creator is told why a reel failed or is waiting. */
+            failureReason?: string | null;
+            creator: components["schemas"]["ReelCreator"];
+            /** @description HLS playlist and poster once the video is ready; null before. */
+            media: {
+                hls: string;
+                poster: string | null;
+            } | null;
+            counts: {
+                likes: number;
+                comments: number;
+                saves: number;
+                shares: number;
+                views: number;
+            };
+            /** @description The linked course while it is still available; null otherwise. */
+            course: components["schemas"]["ReelCourse"] | null;
+            /** @description The linked gig while it is live; null otherwise. */
+            gig: components["schemas"]["ReelGig"] | null;
+            /** @description Present for signed-in viewers. */
+            likedByMe?: boolean;
+            /** @description Present for signed-in viewers. */
+            savedByMe?: boolean;
+        };
+        ForYouFeed: {
+            items: components["schemas"]["Reel"][];
+            nextCursor: string | null;
+            /** @description True when the session in the cursor had expired and this page starts a new ranking. */
+            refreshed: boolean;
+        };
+        HashtagReels: {
+            tag: string;
+            /** @description Published reels that carry the tag. */
+            reelCount: number;
+            items: components["schemas"]["Reel"][];
+            nextCursor: string | null;
+        };
+        TrendingHashtags: {
+            /** Format: date-time */
+            computedAt: string;
+            items: {
+                tag: string;
+                /** @description Reels that used the tag in the last 24 hours. */
+                uses: number;
+                /** @description The same for the 24 hours before. */
+                previousUses: number;
+            }[];
+        };
+        ReelComment: {
+            id: string;
+            reelId: string;
+            /** @description The top-level comment this replies to; null for a top-level comment. */
+            parentId: string | null;
+            /** @description "[deleted]" for a deleted comment that stays because it has replies. */
+            body: string;
+            /** @enum {string} */
+            status: "VISIBLE" | "DELETED";
+            /** @description Null for a deleted comment. */
+            author: {
+                id: string;
+                handle: string;
+                displayName: string;
+                avatar: {
+                    [key: string]: string;
+                } | null;
+            } | null;
+            replyCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt: string | null;
+            /** @description Present for signed-in viewers: the comment is theirs. */
+            mine?: boolean;
+        };
+        ReelLikeState: {
+            liked: boolean;
+            likeCount: number;
+        };
+        ReelSaveState: {
+            saved: boolean;
+            saveCount: number;
+        };
+        ReelShareResult: {
+            counted: boolean;
+            shareCount: number;
+        };
+        BeaconResult: {
+            /** @description Whether this beacon counted (once per viewer per reel per IST day). */
+            counted: boolean;
+        };
+        ReelAnalyticsTotals: {
+            views: number;
+            /** @description Approximate: summed per reel per day. */
+            uniqueViewers: number;
+            watchSec: number;
+            /** @description 0..100, one decimal. */
+            avgWatchPct: number;
+            linkClicks: number;
+            newFollowers: number;
+        };
+        ReelAnalyticsDaily: {
+            date: string;
+            views: number;
+            watchSec: number;
+            linkClicks: number;
+        };
+        CreatorReelAnalytics: {
+            range: {
+                /** @example 2026-11-01 */
+                from: string;
+                /** @example 2026-11-30 */
+                to: string;
+            };
+            totals: components["schemas"]["ReelAnalyticsTotals"];
+            /** @description Current counters of the published reels (not limited to the range). */
+            live: {
+                likes: number;
+                comments: number;
+                saves: number;
+                shares: number;
+            };
+            /** @description True on the basic plan, which gets totals only. */
+            upgradeRequired: boolean;
+            /** @description Standard and advanced plans only. */
+            daily?: components["schemas"]["ReelAnalyticsDaily"][];
+            /** @description Standard and advanced plans only. */
+            topReels?: {
+                reelId: string;
+                caption: string;
+                status: string;
+                views: number;
+                uniqueViewers: number;
+                avgWatchPct: number;
+                linkClicks: number;
+                likes: number;
+                comments: number;
+                saves: number;
+                shares: number;
+            }[];
+        };
+        SingleReelAnalytics: {
+            reelId: string;
+            range: {
+                /** @example 2026-11-01 */
+                from: string;
+                /** @example 2026-11-30 */
+                to: string;
+            };
+            totals: components["schemas"]["ReelAnalyticsTotals"];
+            /**
+             * @description `totals.newFollowers` is the creator's, not attributed to this reel.
+             * @enum {string}
+             */
+            newFollowersScope: "creator";
+            live: {
+                likes: number;
+                comments: number;
+                saves: number;
+                shares: number;
+            };
+            upgradeRequired: boolean;
+            /** @description Standard and advanced plans only. */
+            daily?: components["schemas"]["ReelAnalyticsDaily"][];
+        };
+        Notification: {
+            id: string;
+            type: string;
+            title: string;
+            body: string;
+            link: string | null;
+            data: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            readAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        UnreadCount: {
+            count: number;
+        };
+        NotificationsMarkedRead: {
+            updated: number;
+        };
+        ReportReceipt: {
+            id: string;
+            reported: boolean;
         };
         ErrorResponse: {
             error: {
@@ -6032,6 +6261,24 @@ export interface operations {
             };
         };
         responses: {
+            /** @description This member had already reported the item; nothing changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportReceipt"];
+                };
+            };
+            /** @description The report was recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportReceipt"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -6499,11 +6746,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Notification"][];
+                        nextCursor: string | null;
+                    };
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -6534,11 +6787,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["UnreadCount"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -6569,11 +6825,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["NotificationsMarkedRead"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -6606,11 +6865,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Notification"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -13591,6 +13853,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatorReelAnalytics"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13627,6 +13898,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleReelAnalytics"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13661,6 +13941,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Reel"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13695,11 +13987,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of reels, plus whether the ranking was restarted. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ForYouFeed"];
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -13728,11 +14023,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Reel"][];
+                        nextCursor: string | null;
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -13754,11 +14055,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["TrendingHashtags"];
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -13788,11 +14092,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The tag, how many published reels carry it, and a page of them. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HashtagReels"];
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -13826,6 +14133,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The reel: published, or processing / waiting for the daily limit. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reel"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13866,11 +14182,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Reel"];
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -13894,6 +14213,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13936,6 +14262,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The reel after the edit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reel"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13967,6 +14302,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The reel, published. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reel"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -14003,11 +14347,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Reel"][];
+                        nextCursor: string | null;
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -14031,6 +14381,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelLikeState"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -14062,6 +14421,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelLikeState"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -14093,6 +14461,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelSaveState"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -14124,6 +14501,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelSaveState"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -14162,11 +14548,14 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ReelShareResult"];
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -14193,6 +14582,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Reel"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -14229,11 +14630,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ReelComment"][];
+                        nextCursor: string | null;
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -14265,6 +14672,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelComment"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -14302,11 +14718,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ReelComment"][];
+                        nextCursor: string | null;
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -14331,6 +14753,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -14369,6 +14798,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelComment"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -14406,11 +14844,14 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BeaconResult"];
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -14438,11 +14879,14 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BeaconResult"];
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {

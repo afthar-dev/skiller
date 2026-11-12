@@ -22,11 +22,11 @@ describe("navItems", () => {
   it("lists the five decided items in order", () => {
     expect(labels(base)).toEqual(["Home", "Courses", "Reels", "Messages", "Profile"]);
   });
-  it("sends Courses to the catalog, not-yet-built sections to /soon and Profile to the member's page", () => {
+  it("sends Courses to the catalog, Reels to the feed, not-yet-built sections to /soon and Profile to the member's page", () => {
     const byLabel = Object.fromEntries(navItems(base).map((i) => [i.label, i.href]));
     expect(byLabel.Home).toBe("/home");
     expect(byLabel.Courses).toBe("/courses");
-    expect(byLabel.Reels).toMatch(/^\/soon/);
+    expect(byLabel.Reels).toBe("/reels");
     expect(byLabel.Messages).toMatch(/^\/soon/);
     expect(byLabel.Profile).toBe("/u/ada");
   });
@@ -59,6 +59,12 @@ describe("isActive", () => {
     expect(isActive("/u/ada", "/u/ada/followers")).toBe(true);
     expect(isActive("/home", "/homework")).toBe(false);
   });
+  it("marks Reels current on the feed and on a single reel", () => {
+    expect(isActive("/reels", "/reels")).toBe(true);
+    expect(isActive("/reels", "/reels/abc")).toBe(true);
+    expect(isActive("/reels", "/hashtags/learning")).toBe(false);
+  });
+
   it("never marks /soon targets as current", () => {
     expect(isActive("/soon?feature=courses", "/soon")).toBe(false);
   });

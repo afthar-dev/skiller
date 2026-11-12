@@ -35,7 +35,7 @@ export function navItems(me: Me | null): NavItem[] {
   const items: NavItem[] = [
     { label: "Home", href: "/home", icon: House, bottom: true },
     { label: "Courses", href: "/courses", icon: BookOpen, bottom: true },
-    { label: "Reels", href: soon("reels"), icon: Clapperboard, bottom: true },
+    { label: "Reels", href: "/reels", icon: Clapperboard, bottom: true },
     { label: "Messages", href: soon("messages"), icon: MessageCircle, bottom: true },
     { label: "Profile", href: me ? `/u/${me.profile.handle}` : "/home", icon: UserRound, bottom: true },
   ];

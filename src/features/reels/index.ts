@@ -1,3 +1,11 @@
 export { Player } from "./player";
 export type { PlayerReel } from "./player";
 export { getReelMuted, setReelMuted, useReelMuted } from "./use-reel-playback";
+export { ReelFeed } from "./feed";
+export { ReelGrid, ReelTile, ProfileReels, SavedReels, ReelSearchResults, HashtagReelGrid } from "./grid";
+export { Caption, PlainText, captionParts } from "./caption";
+export { markReelUnavailable, hideCreator, showCreator, useAvailability } from "./availability";
+export type { FeedKind, HashtagSort } from "./queries";
+export type { Reel, ReelPage, ReelCreator } from "./types";
+export { ReelsView } from "./reels-view";
+export { ReelSearchBox } from "./search-box";

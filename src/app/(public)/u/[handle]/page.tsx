@@ -4,6 +4,7 @@ import { LiveProfileHeader, ProfileActions, ProfileSections } from "@/features/p
 import { getPublicProfile } from "@/features/profile/server";
 import type { PublicProfile } from "@/features/profile";
 import { env } from "@/lib/env";
+import { ProfileTabs } from "./profile-tabs";
 
 type Props = { params: Promise<{ handle: string }> };
 
@@ -52,7 +53,9 @@ export default async function ProfilePage({ params }: Props) {
     <article className="mx-auto w-full max-w-3xl pb-10 sm:px-6 sm:pt-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(profile) }} />
       <LiveProfileHeader profile={profile} actions={<ProfileActions handle={profile.handle} />} />
-      <ProfileSections profile={profile} />
+      <ProfileTabs handle={profile.handle}>
+        <ProfileSections profile={profile} />
+      </ProfileTabs>
     </article>
   );
 }
