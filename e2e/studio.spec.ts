@@ -48,8 +48,8 @@ async function draftWithVideoLesson(creator: Awaited<ReturnType<typeof apiCreato
   return course.id as string;
 }
 
-async function openLessonEditor(page: Page, courseId: string, lesson: string) {
-  await page.goto(`/studio/courses/${courseId}/curriculum`);
+/** On the curriculum page already: opens the lesson's editor. */
+async function openLessonEditor(page: Page, lesson: string) {
   await page.getByRole("listitem", { name: `Lesson ${lesson}` }).getByRole("button", { name: "Edit" }).click();
 }
 
@@ -63,8 +63,8 @@ const storedUploads = (page: Page) =>
 test("an interrupted upload resumes after a reload and sends only the parts that are missing", async ({ page, playwright }) => {
   const creator = await apiCreator(playwright, "Upload Creator");
   const courseId = await draftWithVideoLesson(creator);
-  await signIn(page, creator.email);
-  await openLessonEditor(page, courseId, "Big video");
+  await signIn(page, creator.email, `/studio/courses/${courseId}/curriculum`);
+  await openLessonEditor(page, "Big video");
 
   // Storage takes the first two parts, then the connection to it dies.
   let allowed = 2;
@@ -96,8 +96,8 @@ test("an interrupted upload resumes after a reload and sends only the parts that
 test("cancelling an upload drops it on the server", async ({ page, playwright }) => {
   const creator = await apiCreator(playwright, "Cancel Creator");
   const courseId = await draftWithVideoLesson(creator);
-  await signIn(page, creator.email);
-  await openLessonEditor(page, courseId, "Big video");
+  await signIn(page, creator.email, `/studio/courses/${courseId}/curriculum`);
+  await openLessonEditor(page, "Big video");
 
   // Storage never answers, so the upload stays in flight.
   const minio = `http://localhost:${ports.minio}/**`;
