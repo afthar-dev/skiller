@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, BookOpen, Ticket, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BookOpen, Clapperboard, Ticket, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -8,6 +8,7 @@ import { Logo } from "@/components/logo";
 import { NoAccess } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/auth";
+import { NotificationsBell } from "@/features/notifications";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
@@ -16,9 +17,10 @@ const focusRing = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring
 
 type StudioItem = { label: string; href: string; icon: LucideIcon };
 
-/** The Studio's own navigation. Gigs and reels join as they are built. */
+/** The Studio's own navigation. Gigs join as they are built. */
 export const STUDIO_NAV: StudioItem[] = [
   { label: "Courses", href: "/studio", icon: BookOpen },
+  { label: "Reels", href: "/studio/reels", icon: Clapperboard },
   { label: "Earnings", href: "/studio/earnings", icon: Wallet },
   { label: "Coupons", href: "/studio/coupons", icon: Ticket },
 ];
@@ -77,7 +79,10 @@ export function StudioShell({ children }: { children: ReactNode }) {
           </Link>
           <div className="flex items-center justify-between">
             <UserMenu />
-            <ThemeToggle />
+            <div className="flex items-center gap-1">
+              <NotificationsBell />
+              <ThemeToggle />
+            </div>
           </div>
         </div>
       </aside>
@@ -92,6 +97,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
             <Button asChild variant="ghost" size="sm">
               <Link href="/home">Back to Skiller</Link>
             </Button>
+            <NotificationsBell />
             <ThemeToggle />
             <UserMenu />
           </div>

@@ -6,6 +6,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => path }));
 let session: { me: unknown };
 vi.mock("@/features/auth", () => ({ useSession: () => ({ ...session, signOut: vi.fn() }) }));
 vi.mock("@/features/profile", () => ({ useAssetImage: () => null }));
+vi.mock("@/features/notifications", () => ({ NotificationsBell: () => <span data-testid="bell" /> }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }));
 
 import { StudioShell } from "./studio-shell";
@@ -28,6 +29,16 @@ describe("StudioShell", () => {
     expect(screen.getAllByRole("navigation", { name: "Studio" })).toHaveLength(2);
     expect(screen.getAllByRole("link", { name: "Courses" })[0]).toHaveAttribute("aria-current", "page");
     expect(screen.getAllByRole("link", { name: /Back to Skiller/ })[0]).toHaveAttribute("href", "/home");
+  });
+
+  it("lists Reels in the Studio navigation and keeps it current on its pages", () => {
+    path = "/studio/reels/new";
+    render(<StudioShell>x</StudioShell>);
+    const link = screen.getAllByRole("link", { name: "Reels" })[0];
+    expect(link).toHaveAttribute("href", "/studio/reels");
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(screen.getAllByRole("link", { name: "Courses" })[0]).not.toHaveAttribute("aria-current");
+    expect(screen.getAllByTestId("bell").length).toBeGreaterThan(0);
   });
 
   it("keeps Courses current inside a course", () => {

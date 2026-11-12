@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { useSession } from "@/features/auth";
+import { NotificationsBell } from "@/features/notifications";
 import { cn } from "@/lib/utils";
 import { isActive, navItems } from "./nav-items";
 import { ThemeToggle } from "./theme-toggle";
@@ -19,6 +20,7 @@ export function MemberTopBar() {
         <Logo size="sm" />
       </Link>
       <div className="flex items-center gap-1">
+        <NotificationsBell />
         <ThemeToggle />
         <UserMenu />
       </div>
@@ -64,7 +66,10 @@ export function MemberSidebar() {
       </nav>
       <div className="flex items-center justify-between border-t border-border px-4 py-4">
         <UserMenu />
-        <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <NotificationsBell />
+          <ThemeToggle />
+        </div>
       </div>
     </aside>
   );
