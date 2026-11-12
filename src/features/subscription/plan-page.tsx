@@ -198,6 +198,7 @@ function PlanView({ mine, plans }: { mine: MySubscription; plans: Plan[] }) {
                     isCurrent={version.id === mine.plan.versionId}
                     isScheduled={scheduled?.version.id === version.id || (change.state === "scheduled" && change.target?.versionId === version.id)}
                     stepDown={isStepDown(version, here?.version)}
+                    samePlan={plan.key === mine.plan.key}
                     hasPlan={Boolean(mine.subscriptionId) && paid}
                     disabled={change.busy || pastDue || Boolean(mine.cancelAtPeriodEnd)}
                     onChoose={() => void change.start({ versionId: version.id, name: plan.name })}
@@ -218,6 +219,7 @@ function PlanCard({
   isCurrent,
   isScheduled,
   stepDown,
+  samePlan,
   hasPlan,
   disabled,
   onChoose,
@@ -227,6 +229,8 @@ function PlanCard({
   isCurrent: boolean;
   isScheduled: boolean;
   stepDown: boolean;
+  /** The same plan in the other billing period: the API books that for the end of the period, with no payment now. */
+  samePlan: boolean;
   hasPlan: boolean;
   disabled: boolean;
   onChoose(): void;
@@ -249,7 +253,7 @@ function PlanCard({
         <p className="text-sm font-medium">Scheduled</p>
       ) : (
         <Button type="button" variant={stepDown ? "outline" : "default"} disabled={disabled} onClick={onChoose}>
-          {stepDown && hasPlan ? `Switch to ${plan.name}` : `Choose ${plan.name}`}
+          {stepDown && hasPlan ? (samePlan ? `Switch to ${version.interval === "YEAR" ? "yearly" : "monthly"} at the end of this period` : `Switch to ${plan.name}`) : `Choose ${plan.name}`}
         </Button>
       )}
     </div>

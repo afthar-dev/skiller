@@ -232,6 +232,21 @@ describe("cancel and downgrade", () => {
     expect(openRazorpaySubscription).not.toHaveBeenCalled();
   });
 
+  it("words Monthly to Yearly on the same plan as a switch at the end of the period, which pays nothing now", async () => {
+    current = paid();
+    routes({
+      "POST /v1/subscriptions/{id}/change": () => ok({ effective: "AT_PERIOD_END", subscriptionId: "s1", scheduledPlanVersionId: "v-pro-y", effectiveAt: "2026-12-12T00:00:00.000Z" }),
+    });
+    renderWithClient(<PlanPage />);
+    await screen.findByRole("group", { name: "Pro" });
+    await userEvent.click(screen.getByRole("button", { name: "Yearly" }));
+    expect(within(card("Pro")).queryByRole("button", { name: "Switch to Pro" })).not.toBeInTheDocument();
+    await userEvent.click(within(card("Pro")).getByRole("button", { name: "Switch to yearly at the end of this period" }));
+    expect(api.POST).toHaveBeenCalledWith("/v1/subscriptions/{id}/change", { params: { path: { id: "s1" } }, body: { planVersionId: "v-pro-y" } });
+    expect(await screen.findByText(/changes to Pro on 12 December 2026/)).toBeInTheDocument();
+    expect(openRazorpaySubscription).not.toHaveBeenCalled();
+  });
+
   it("shows a downgrade the API already holds as scheduled", async () => {
     current = paid({ scheduledPlanVersionId: "v-free" });
     routes();
