@@ -6,7 +6,7 @@ const api = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT
 vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<typeof import("@/lib/api")>("@/lib/api")), api }));
 
 import { PricingTab } from "./pricing-tab";
-import { course, fail, ok, renderWithClient, wire } from "./test-support";
+import { course, fail, ok, renderWithClient, wire } from "@/test/studio-support";
 
 let data = course();
 

@@ -9,7 +9,7 @@ const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/studio" }));
 
 import { CourseList } from "./course-list";
-import { categories, course, fail, ok, plan, renderWithClient, wire, type Handler } from "./test-support";
+import { categories, course, fail, ok, plan, renderWithClient, wire, type Handler } from "@/test/studio-support";
 
 let items = [course()];
 

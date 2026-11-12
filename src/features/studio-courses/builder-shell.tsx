@@ -15,6 +15,7 @@ export const BUILDER_TABS = [
   { slug: "curriculum", label: "Curriculum" },
   { slug: "pricing", label: "Pricing" },
   { slug: "publish", label: "Publish" },
+  { slug: "analytics", label: "Analytics" },
 ] as const;
 
 const focusRing = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60";

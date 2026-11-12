@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, BookOpen, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BookOpen, Ticket, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -16,8 +16,11 @@ const focusRing = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring
 
 type StudioItem = { label: string; href: string; icon: LucideIcon };
 
-/** The Studio's own navigation. Gigs, reels and earnings join as they are built. */
-export const STUDIO_NAV: StudioItem[] = [{ label: "Courses", href: "/studio", icon: BookOpen }];
+/** The Studio's own navigation. Gigs and reels join as they are built. */
+export const STUDIO_NAV: StudioItem[] = [
+  { label: "Courses", href: "/studio", icon: BookOpen },
+  { label: "Coupons", href: "/studio/coupons", icon: Ticket },
+];
 
 const isCurrent = (href: string, pathname: string) => (href === "/studio" ? pathname === "/studio" || pathname.startsWith("/studio/courses") : pathname === href || pathname.startsWith(`${href}/`));
 

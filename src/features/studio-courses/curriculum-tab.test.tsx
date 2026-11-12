@@ -24,7 +24,7 @@ vi.mock("@dnd-kit/core", async () => {
 });
 
 import { CurriculumTab } from "./curriculum-tab";
-import { course, curriculum, fail, gone, lesson, ok, renderWithClient, section, upload, wire, type Handler } from "./test-support";
+import { course, curriculum, fail, gone, lesson, ok, renderWithClient, section, upload, wire, type Handler } from "@/test/studio-support";
 
 let courseData = course();
 let tree = curriculum();

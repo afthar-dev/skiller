@@ -7,7 +7,7 @@ vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<typeof import("@/l
 vi.mock("@/features/auth", () => ({ useSession: () => ({ status: "signedIn", me: { profile: { handle: "ada" } } }) }));
 
 import { PublishTab } from "./publish-tab";
-import { course, fail, ok, plan, renderWithClient, wire, type Handler } from "./test-support";
+import { course, fail, ok, plan, renderWithClient, wire, type Handler } from "@/test/studio-support";
 
 let data = course();
 let subscription = plan(1, 3);

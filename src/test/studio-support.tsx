@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import type { Mock } from "vitest";
-import type { Curriculum, Lesson, Section, StudioCourse } from "./types";
+import type { Curriculum, Lesson, Section, StudioCourse } from "@/features/studio-courses";
 
 // Helpers for the studio tests only; nothing in the app imports this file.
 

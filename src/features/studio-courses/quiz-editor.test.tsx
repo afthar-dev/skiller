@@ -6,7 +6,7 @@ const api = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT
 vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<typeof import("@/lib/api")>("@/lib/api")), api }));
 
 import { QuizEditor } from "./quiz-editor";
-import { fail, ok, renderWithClient, wire } from "./test-support";
+import { fail, ok, renderWithClient, wire } from "@/test/studio-support";
 
 const QUIZ = "/v1/studio/courses/{id}/lessons/{lessonId}/quiz";
 

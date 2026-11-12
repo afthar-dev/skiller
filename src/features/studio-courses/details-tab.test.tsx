@@ -9,7 +9,7 @@ const uploads = vi.hoisted(() => ({ bySlot: {} as Record<string, unknown>, idle:
 vi.mock("@/lib/upload", () => ({ useUpload: (o: { slot: string }) => uploads.bySlot[o.slot] ?? uploads.idle }));
 
 import { DetailsTab } from "./details-tab";
-import { categories, course, fail, ok, renderWithClient, upload, wire } from "./test-support";
+import { categories, course, fail, ok, renderWithClient, upload, wire } from "@/test/studio-support";
 
 let data = course();
 

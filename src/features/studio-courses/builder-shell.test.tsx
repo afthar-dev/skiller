@@ -7,7 +7,7 @@ vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<typeof import("@/l
 vi.mock("next/navigation", () => ({ usePathname: () => "/studio/courses/c1/curriculum" }));
 
 import { BuilderShell } from "./builder-shell";
-import { course, ok, renderWithClient, wire } from "./test-support";
+import { course, ok, renderWithClient, wire } from "@/test/studio-support";
 
 let data = course();
 
@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 describe("builder shell", () => {
-  it("shows the title, the status and the four tabs with the current one marked", async () => {
+  it("shows the title, the status and the five tabs with the current one marked", async () => {
     renderWithClient(
       <BuilderShell courseId="c1">
         <p>tab body</p>
@@ -26,7 +26,7 @@ describe("builder shell", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Intro to Motion" })).toBeInTheDocument();
     expect(screen.getByText("Draft")).toBeInTheDocument();
     const tabs = screen.getByRole("navigation", { name: "Course sections" });
-    expect(tabs.querySelectorAll("a")).toHaveLength(4);
+    expect(tabs.querySelectorAll("a")).toHaveLength(5);
     expect(screen.getByRole("link", { name: "Curriculum" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Details" })).toHaveAttribute("href", "/studio/courses/c1/details");
     expect(screen.getByText("tab body")).toBeInTheDocument();
