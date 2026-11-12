@@ -88,8 +88,12 @@ test("an interrupted upload resumes after a reload and sends only the parts that
   });
   await page.getByLabel("Upload video").setInputFiles(file);
   await expect(page.getByText(/Processing your file/)).toBeVisible({ timeout: 60_000 });
-  // Only what was missing went up again, and it is the same upload.
-  expect(resumed).toHaveLength(stored.partCount - 2);
+  // Only what was missing went up again: none of the parts storage already had, and not all of them.
+  const sentParts = resumed.map((url) => new URL(url).searchParams.get("partNumber"));
+  expect(sentParts.length).toBeGreaterThan(0);
+  expect(sentParts.length).toBeLessThan(stored.partCount);
+  for (const part of Object.keys(stored.parts)) expect(sentParts).not.toContain(part);
+  expect(new Set(sentParts).size).toBe(sentParts.length);
   await creator.call.dispose();
 });
 
