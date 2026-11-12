@@ -67,6 +67,7 @@ export function accountBlock(account: PayoutAccount | null | undefined, now: Dat
   if (account.status === "PENDING") return "Your payout account is still being verified.";
   if (account.status === "FAILED") return `Your payout account could not be verified${account.failureReason ? `: ${account.failureReason}` : ""}. Add a different one.`;
   if (account.status !== "VERIFIED") return "Add a payout account first. Withdrawals go to it.";
+  if (account.underReview) return "Your payout account is under review. Withdrawals resume once our team has checked it.";
   if (inCooldown(account, now)) return `Payouts are paused until ${dateTimeOf(account.cooldownEndsAt)}, after a change of payout account.`;
   return null;
 }

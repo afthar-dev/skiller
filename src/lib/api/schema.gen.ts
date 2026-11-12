@@ -636,6 +636,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/media/uploads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Abort my own PENDING upload (aborts the multipart upload; it no longer counts toward the 10 pending uploads). 404 for someone else's asset, 409 UPLOAD_NOT_PENDING once it is past PENDING */
+        delete: operations["Media_abort"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/media/{id}/playback": {
         parameters: {
             query?: never;
@@ -3794,6 +3811,8 @@ export interface components {
              * @description Payouts are blocked until this moment.
              */
             cooldownEndsAt: string;
+            /** @description Payouts are held until our team has checked the account. */
+            underReview: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -4719,6 +4738,10 @@ export interface operations {
                             about: string | null;
                             avatarAssetId: string | null;
                             bannerAssetId: string | null;
+                            /** @description Public URL of the READY avatar; null when there is none or it is not ready. */
+                            avatarUrl: string | null;
+                            /** @description Public URL of the READY banner; null when there is none or it is not ready. */
+                            bannerUrl: string | null;
                             location: string | null;
                             links: {
                                 label?: string;
@@ -4806,6 +4829,10 @@ export interface operations {
                         about: string | null;
                         avatarAssetId: string | null;
                         bannerAssetId: string | null;
+                        /** @description Public URL of the READY avatar; null when there is none or it is not ready. */
+                        avatarUrl: string | null;
+                        /** @description Public URL of the READY banner; null when there is none or it is not ready. */
+                        bannerUrl: string | null;
                         location: string | null;
                         links: {
                             label?: string;
@@ -5142,6 +5169,10 @@ export interface operations {
                         about: string | null;
                         avatarAssetId: string | null;
                         bannerAssetId: string | null;
+                        /** @description Public URL of the READY avatar; null when there is none or it is not ready. */
+                        avatarUrl: string | null;
+                        /** @description Public URL of the READY banner; null when there is none or it is not ready. */
+                        bannerUrl: string | null;
                         location: string | null;
                         links: {
                             label?: string;
@@ -5299,6 +5330,7 @@ export interface operations {
                             displayName: string;
                             headline?: string | null;
                             avatarAssetId?: string | null;
+                            avatarUrl: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -5344,6 +5376,7 @@ export interface operations {
                             displayName: string;
                             headline?: string | null;
                             avatarAssetId?: string | null;
+                            avatarUrl: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -5553,6 +5586,7 @@ export interface operations {
                             id: string;
                             handle: string;
                             displayName: string;
+                            avatarUrl: string | null;
                             /** Format: date-time */
                             since: string;
                         }[];
@@ -5605,6 +5639,7 @@ export interface operations {
                             id: string;
                             handle: string;
                             displayName: string;
+                            avatarUrl: string | null;
                             /** Format: date-time */
                             since: string;
                         }[];
@@ -5796,6 +5831,53 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            /** @description Missing, invalid or expired access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Requires permission `media.upload`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error response (see `error.code`). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    Media_abort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aborted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -12775,6 +12857,7 @@ export interface operations {
                                 handle: string | null;
                                 displayName: string;
                                 avatarAssetId: string | null;
+                                avatarUrl: string | null;
                             };
                         }[];
                         nextCursor: string | null;
@@ -12950,6 +13033,7 @@ export interface operations {
                             handle: string | null;
                             displayName: string;
                             avatarAssetId: string | null;
+                            avatarUrl: string | null;
                         };
                     };
                 };
@@ -13284,6 +13368,7 @@ export interface operations {
                                 handle: string | null;
                                 displayName: string;
                                 avatarAssetId: string | null;
+                                avatarUrl: string | null;
                             };
                         }[];
                         nextCursor: string | null;
@@ -13344,6 +13429,7 @@ export interface operations {
                             handle: string | null;
                             displayName: string;
                             avatarAssetId: string | null;
+                            avatarUrl: string | null;
                         };
                     };
                 };
@@ -13402,6 +13488,7 @@ export interface operations {
                                 handle: string | null;
                                 displayName: string;
                                 avatarAssetId: string | null;
+                                avatarUrl: string | null;
                             };
                         }[];
                         nextCursor: string | null;
@@ -13462,6 +13549,7 @@ export interface operations {
                             handle: string | null;
                             displayName: string;
                             avatarAssetId: string | null;
+                            avatarUrl: string | null;
                         };
                     };
                 };

@@ -172,7 +172,7 @@ test("a declined attempt then a payment that is not captured yet does not say 'n
   await payButton(page).click();
   await expect.poll(() => checkout.opened.length).toBe(1);
   // The card is declined inside the window: Razorpay's payment.failed webhook sets the order to FAILED.
-  await razorpay.decline(checkout.opened[0].orderId);
+  await razorpay.decline(checkout.opened[0].orderId!);
   await expect.poll(async () => (await asMember(page, token, "/v1/orders")).items[0]?.status, { timeout: 30_000 }).toBe("FAILED");
   // The buyer retries in the same window and the payment is authorized, not yet captured.
   release();

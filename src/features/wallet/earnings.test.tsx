@@ -36,6 +36,7 @@ const account = (over: Record<string, unknown> = {}) => ({
   failureReason: null,
   verifiedAt: "2026-10-01T00:00:00.000Z",
   cooldownEndsAt: "2026-10-02T00:00:00.000Z",
+  underReview: false,
   createdAt: "2026-10-01T00:00:00.000Z",
   ...over,
 });
@@ -277,6 +278,7 @@ describe("withdraw", () => {
     ["no account", null, /add a payout account/i],
     ["an account still being verified", account({ status: "PENDING" }), /still being verified/i],
     ["an account that failed verification", account({ status: "FAILED", failureReason: "Name mismatch" }), /Name mismatch/],
+    ["an account under review", account({ underReview: true }), /under review/i],
     ["an account in its cooldown", account({ cooldownEndsAt: "2099-01-01T00:00:00.000Z" }), /paused until/i],
   ])("disables Withdraw with the reason for %s", async (_name, acct, reason) => {
     current = acct;

@@ -1320,6 +1320,8 @@
                         "about",
                         "avatarAssetId",
                         "bannerAssetId",
+                        "avatarUrl",
+                        "bannerUrl",
                         "location",
                         "links",
                         "followersCount",
@@ -1353,6 +1355,16 @@
                         "bannerAssetId": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "avatarUrl": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Public URL of the READY avatar; null when there is none or it is not ready."
+                        },
+                        "bannerUrl": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Public URL of the READY banner; null when there is none or it is not ready."
                         },
                         "location": {
                           "type": "string",
@@ -1548,6 +1560,8 @@
                     "about",
                     "avatarAssetId",
                     "bannerAssetId",
+                    "avatarUrl",
+                    "bannerUrl",
                     "location",
                     "links",
                     "followersCount",
@@ -1581,6 +1595,16 @@
                     "bannerAssetId": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "avatarUrl": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Public URL of the READY avatar; null when there is none or it is not ready."
+                    },
+                    "bannerUrl": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Public URL of the READY banner; null when there is none or it is not ready."
                     },
                     "location": {
                       "type": "string",
@@ -2275,6 +2299,8 @@
                     "about",
                     "avatarAssetId",
                     "bannerAssetId",
+                    "avatarUrl",
+                    "bannerUrl",
                     "location",
                     "links",
                     "followersCount",
@@ -2312,6 +2338,16 @@
                     "bannerAssetId": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "avatarUrl": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Public URL of the READY avatar; null when there is none or it is not ready."
+                    },
+                    "bannerUrl": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Public URL of the READY banner; null when there is none or it is not ready."
                     },
                     "location": {
                       "type": "string",
@@ -2634,7 +2670,8 @@
                         "required": [
                           "id",
                           "handle",
-                          "displayName"
+                          "displayName",
+                          "avatarUrl"
                         ],
                         "properties": {
                           "id": {
@@ -2651,6 +2688,10 @@
                             "nullable": true
                           },
                           "avatarAssetId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "avatarUrl": {
                             "type": "string",
                             "nullable": true
                           }
@@ -2733,7 +2774,8 @@
                         "required": [
                           "id",
                           "handle",
-                          "displayName"
+                          "displayName",
+                          "avatarUrl"
                         ],
                         "properties": {
                           "id": {
@@ -2750,6 +2792,10 @@
                             "nullable": true
                           },
                           "avatarAssetId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "avatarUrl": {
                             "type": "string",
                             "nullable": true
                           }
@@ -3077,6 +3123,7 @@
                           "id",
                           "handle",
                           "displayName",
+                          "avatarUrl",
                           "since"
                         ],
                         "properties": {
@@ -3088,6 +3135,10 @@
                           },
                           "displayName": {
                             "type": "string"
+                          },
+                          "avatarUrl": {
+                            "type": "string",
+                            "nullable": true
                           },
                           "since": {
                             "type": "string",
@@ -3180,6 +3231,7 @@
                           "id",
                           "handle",
                           "displayName",
+                          "avatarUrl",
                           "since"
                         ],
                         "properties": {
@@ -3191,6 +3243,10 @@
                           },
                           "displayName": {
                             "type": "string"
+                          },
+                          "avatarUrl": {
+                            "type": "string",
+                            "nullable": true
                           },
                           "since": {
                             "type": "string",
@@ -3609,6 +3665,65 @@
           }
         ],
         "summary": "Finish an upload; queues processing",
+        "tags": [
+          "Media"
+        ]
+      }
+    },
+    "/v1/media/uploads/{id}": {
+      "delete": {
+        "operationId": "Media_abort",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Aborted."
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires permission `media.upload`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error response (see `error.code`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Abort my own PENDING upload (aborts the multipart upload; it no longer counts toward the 10 pending uploads). 404 for someone else's asset, 409 UPLOAD_NOT_PENDING once it is past PENDING",
         "tags": [
           "Media"
         ]
@@ -17044,7 +17159,8 @@
                             "required": [
                               "handle",
                               "displayName",
-                              "avatarAssetId"
+                              "avatarAssetId",
+                              "avatarUrl"
                             ],
                             "properties": {
                               "handle": {
@@ -17055,6 +17171,10 @@
                                 "type": "string"
                               },
                               "avatarAssetId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "avatarUrl": {
                                 "type": "string",
                                 "nullable": true
                               }
@@ -17419,7 +17539,8 @@
                       "required": [
                         "handle",
                         "displayName",
-                        "avatarAssetId"
+                        "avatarAssetId",
+                        "avatarUrl"
                       ],
                       "properties": {
                         "handle": {
@@ -17430,6 +17551,10 @@
                           "type": "string"
                         },
                         "avatarAssetId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "avatarUrl": {
                           "type": "string",
                           "nullable": true
                         }
@@ -18011,7 +18136,8 @@
                             "required": [
                               "handle",
                               "displayName",
-                              "avatarAssetId"
+                              "avatarAssetId",
+                              "avatarUrl"
                             ],
                             "properties": {
                               "handle": {
@@ -18022,6 +18148,10 @@
                                 "type": "string"
                               },
                               "avatarAssetId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "avatarUrl": {
                                 "type": "string",
                                 "nullable": true
                               }
@@ -18139,7 +18269,8 @@
                       "required": [
                         "handle",
                         "displayName",
-                        "avatarAssetId"
+                        "avatarAssetId",
+                        "avatarUrl"
                       ],
                       "properties": {
                         "handle": {
@@ -18150,6 +18281,10 @@
                           "type": "string"
                         },
                         "avatarAssetId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "avatarUrl": {
                           "type": "string",
                           "nullable": true
                         }
@@ -18269,7 +18404,8 @@
                             "required": [
                               "handle",
                               "displayName",
-                              "avatarAssetId"
+                              "avatarAssetId",
+                              "avatarUrl"
                             ],
                             "properties": {
                               "handle": {
@@ -18280,6 +18416,10 @@
                                 "type": "string"
                               },
                               "avatarAssetId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "avatarUrl": {
                                 "type": "string",
                                 "nullable": true
                               }
@@ -18397,7 +18537,8 @@
                       "required": [
                         "handle",
                         "displayName",
-                        "avatarAssetId"
+                        "avatarAssetId",
+                        "avatarUrl"
                       ],
                       "properties": {
                         "handle": {
@@ -18408,6 +18549,10 @@
                           "type": "string"
                         },
                         "avatarAssetId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "avatarUrl": {
                           "type": "string",
                           "nullable": true
                         }
@@ -23410,6 +23555,7 @@
           "failureReason",
           "verifiedAt",
           "cooldownEndsAt",
+          "underReview",
           "createdAt"
         ],
         "properties": {
@@ -23467,6 +23613,10 @@
             "type": "string",
             "format": "date-time",
             "description": "Payouts are blocked until this moment."
+          },
+          "underReview": {
+            "type": "boolean",
+            "description": "Payouts are held until our team has checked the account."
           },
           "createdAt": {
             "type": "string",

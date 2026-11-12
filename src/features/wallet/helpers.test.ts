@@ -44,11 +44,12 @@ describe("buildAccount", () => {
 
 describe("accountBlock", () => {
   const account = (over: Record<string, unknown> = {}) =>
-    ({ id: "a", type: "BANK", status: "VERIFIED", holderName: "Ada", ifsc: "HDFC0001234", accountLast4: "9012", vpaMasked: null, panLast4: "234F", panNameMatch: true, failureReason: null, verifiedAt: null, cooldownEndsAt: "2026-01-01T00:00:00.000Z", createdAt: "2026-01-01T00:00:00.000Z", ...over }) as never;
+    ({ id: "a", type: "BANK", status: "VERIFIED", holderName: "Ada", ifsc: "HDFC0001234", accountLast4: "9012", vpaMasked: null, panLast4: "234F", panNameMatch: true, failureReason: null, verifiedAt: null, cooldownEndsAt: "2026-01-01T00:00:00.000Z", underReview: false, createdAt: "2026-01-01T00:00:00.000Z", ...over }) as never;
   const now = new Date("2026-11-12T00:00:00Z");
   it("allows a verified account out of its cooldown", () => expect(accountBlock(account(), now)).toBeNull());
   it("asks for an account first", () => expect(accountBlock(null, now)).toMatch(/add a payout account/i));
   it("waits for a pending account", () => expect(accountBlock(account({ status: "PENDING" }), now)).toMatch(/still being verified/i));
   it("gives the reason a failed account failed", () => expect(accountBlock(account({ status: "FAILED", failureReason: "Name mismatch" }), now)).toContain("Name mismatch"));
+  it("says the account is under review, before anything else about it", () => expect(accountBlock(account({ underReview: true, cooldownEndsAt: "2026-11-13T00:00:00.000Z" }), now)).toMatch(/under review/i));
   it("says when the cooldown ends", () => expect(accountBlock(account({ cooldownEndsAt: "2026-11-13T00:00:00.000Z" }), now)).toMatch(/paused until .*2026/));
 });
