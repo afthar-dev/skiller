@@ -2,7 +2,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { resolve } from "node:path";
-import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, startFakeRazorpay } from "./fake-razorpay";
+import { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, RAZORPAYX_WEBHOOK_SECRET, startFakeRazorpay } from "./fake-razorpay";
 import { startFakeResend } from "./fake-resend";
 import { ports, SUPER_ADMIN_EMAIL, urls } from "./ports";
 
@@ -47,12 +47,15 @@ const backendEnv: NodeJS.ProcessEnv = {
   RAZORPAY_BASE_URL: `${urls.razorpay}/v1`,
   SSR_SHARED_SECRET: ssrSecret,
   RAZORPAYX_ACCOUNT_NUMBER: "2323230000000001",
-  RAZORPAYX_WEBHOOK_SECRET: "e2e-webhook-secret-x",
+  RAZORPAYX_WEBHOOK_SECRET,
   SUPER_ADMIN_EMAIL,
   // One proxy hop: the API takes the client IP from X-Forwarded-For, so each test can have its own address
   // and the per-IP limits (20 codes per 15 minutes) never couple unrelated tests.
   TRUST_PROXY: "1",
   LOG_LEVEL: "warn",
+  // Video lessons are transcoded by ffmpeg; the worker finds it here.
+  FFMPEG_PATH: process.env.FFMPEG_PATH ?? "D:\\tools\\ffmpeg\\bin\\ffmpeg.exe",
+  FFPROBE_PATH: process.env.FFPROBE_PATH ?? "D:\\tools\\ffmpeg\\bin\\ffprobe.exe",
 };
 
 const webEnv: NodeJS.ProcessEnv = {
