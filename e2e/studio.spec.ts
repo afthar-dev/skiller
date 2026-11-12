@@ -135,7 +135,8 @@ test("a creator builds an article and quiz course in the studio, an admin approv
   await page.getByLabel("Description").blur();
   await expect(page.getByText("Saved").first()).toBeVisible();
   await page.getByLabel("Upload thumbnail").setInputFiles(pngFile("thumb.png"));
-  await expect(page.getByText("Your file is ready.")).toBeVisible({ timeout: 60_000 });
+  // The engine attaches the thumbnail when it is READY; the page then shows it.
+  await expect(page.getByAltText("Current thumbnail")).toBeVisible({ timeout: 60_000 });
 
   // Curriculum: a section with an article and a quiz.
   await page.getByRole("link", { name: "Curriculum" }).click();
@@ -218,7 +219,8 @@ test("an avatar upload shows on the public profile", async ({ page, browser }) =
   const { handle } = await newMember(page, "Avatar Person");
   await page.goto("/settings/profile");
   await page.getByLabel("Upload avatar").setInputFiles(pngFile("avatar.png"));
-  await expect(page.getByText("Your file is ready.").first()).toBeVisible({ timeout: 60_000 });
+  // Once the avatar is attached, the field offers to replace it.
+  await expect(page.getByLabel("Replace avatar")).toBeVisible({ timeout: 60_000 });
 
   // A visitor sees the picture from the media host on the profile.
   const visitor = await browser.newContext();
