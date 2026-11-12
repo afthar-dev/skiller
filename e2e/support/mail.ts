@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { queueState } from "./db";
 import { urls } from "./ports";
 import type { SentMail } from "./fake-resend";
 
@@ -34,5 +35,6 @@ export async function codeAfter(email: string, count: number): Promise<string> {
     }
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error(`No sign-in code arrived for ${email} after mail ${count}`);
+  throw new Error(`No sign-in code arrived for ${email} after mail ${count}. Queues now:
+${queueState()}`);
 }
