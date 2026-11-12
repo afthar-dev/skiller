@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 import { request, type APIRequestContext, type APIResponse } from "@playwright/test";
 import { withAdmin } from "./admin";
-import { apiMember } from "./api";
+import { apiMember, type ApiMember } from "./api";
 
 export type LessonKind = "article" | "quiz";
 export type SeedOptions = {
@@ -15,6 +15,10 @@ export type SeedOptions = {
   articleBody?: string;
   /** A word that appears in the title (and so in search); a unique one is made when left out. */
   word?: string;
+  /** Sell it as this creator (already one) instead of a new one; their API client is left open. */
+  creator?: ApiMember;
+  /** Stop after sending it for review: no admin decision. */
+  stopAtReview?: boolean;
 };
 export type SeededCourse = {
   slug: string;
@@ -35,7 +39,7 @@ const key = () => randomBytes(8).toString("hex");
 const randomWord = () => `${String.fromCharCode(65 + (randomBytes(1)[0] % 26))}${Array.from(randomBytes(9), (b) => String.fromCharCode(97 + (b % 26))).join("")}`;
 
 /** A real PNG (the media worker re-encodes it, so it has to be one): a solid 32 x 18 picture. */
-function png(): Buffer {
+export function png(): Buffer {
   const chunk = (type: string, data: Buffer) => {
     const typeAndData = Buffer.concat([Buffer.from(type, "ascii"), data]);
     const length = Buffer.alloc(4);
@@ -83,11 +87,11 @@ async function uploadThumbnail(call: APIRequestContext): Promise<string> {
  * admin approves it. Lessons are articles and quizzes (no video: ffmpeg is not installed here).
  */
 export async function seedPublishedCourse(options: SeedOptions): Promise<SeededCourse> {
-  const creator = await apiMember({ request }, "E2E Creator");
+  const creator = options.creator ?? (await apiMember({ request }, "E2E Creator"));
   const call = creator.call;
   const headers = () => ({ "idempotency-key": key() });
   try {
-    await ok(await call.post("/v1/me/become-creator", { data: { acceptTerms: true } }), "become creator");
+    if (!options.creator) await ok(await call.post("/v1/me/become-creator", { data: { acceptTerms: true } }), "become creator");
     const categories = await (await ok(await call.get("/v1/categories"), "categories")).json();
     const categoryId = (categories.items ?? categories)[0].id as string;
 
@@ -133,12 +137,14 @@ export async function seedPublishedCourse(options: SeedOptions): Promise<SeededC
     }
 
     await ok(await call.post(`${base}/submit`, { headers: headers() }), "submit for review");
-    await withAdmin(async (admin) => {
-      await ok(await admin.post(`/v1/admin/courses/${course.id}/approve`), "approve course");
-    });
+    if (!options.stopAtReview) {
+      await withAdmin(async (admin) => {
+        await ok(await admin.post(`/v1/admin/courses/${course.id}/approve`), "approve course");
+      });
+    }
     return { slug, id: course.id as string, title, word, creatorEmail: creator.email, lessons };
   } finally {
-    await call.dispose();
+    if (!options.creator) await call.dispose();
   }
 }
 
