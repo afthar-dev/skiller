@@ -1,4 +1,4 @@
-import { Activity, EyeOff, Flag, Gauge, Layers, ListChecks, ScrollText, Settings, ShieldCheck, Tags, Users, type LucideIcon } from "lucide-react";
+import { Activity, Banknote, CreditCard, EyeOff, Flag, Gauge, Landmark, Layers, ListChecks, Percent, ReceiptText, RotateCcw, ScrollText, Settings, ShieldCheck, Tags, Users, Wallet, type LucideIcon } from "lucide-react";
 
 export type AdminNavItem = {
   label: string;
@@ -28,6 +28,19 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: "Moderation", href: "/admin/moderation", icon: Flag, permissions: ["moderation.review"] },
       { label: "Course review", href: "/admin/courses/review", icon: ListChecks, permissions: ["course.review"] },
       { label: "Content hides", href: "/admin/content", icon: EyeOff, permissions: ["course.review"] },
+    ],
+  },
+  {
+    label: "Money",
+    items: [
+      { label: "Finance", href: "/admin/finance", icon: Landmark, permissions: ["finance.view"] },
+      { label: "Orders", href: "/admin/orders", icon: ReceiptText, permissions: ["billing.view_any"] },
+      { label: "Refunds", href: "/admin/refunds", icon: RotateCcw, permissions: ["billing.refund"] },
+      { label: "Payouts", href: "/admin/payouts", icon: Banknote, permissions: ["wallet.view_any", "payout.approve"] },
+      { label: "Payout accounts", href: "/admin/payout-accounts", icon: Wallet, permissions: ["wallet.view_any"] },
+      { label: "Plans", href: "/admin/plans", icon: Layers, permissions: ["billing.plans.manage"] },
+      { label: "Subscriptions", href: "/admin/subscriptions", icon: CreditCard, permissions: ["billing.view_any"] },
+      { label: "Coupons", href: "/admin/coupons", icon: Percent, permissions: ["billing.coupons.manage"] },
     ],
   },
   {
