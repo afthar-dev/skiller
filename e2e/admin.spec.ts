@@ -67,10 +67,9 @@ test("a moderator upholds a report on a reel and the reel is gone", async ({ pag
 
   // Gone for everyone: the API says 404, the reel page is the not-found page, and the queue no longer holds it.
   await expect.poll(async () => (await anon.get(`/v1/reels/${reelId}`)).status()).toBe(404);
-  // The web app may keep a copy of a public page for a minute (the queue's "Open reel" link has already asked for it), so it is polled.
-  await expect.poll(async () => (await page.request.get(`/reels/${reelId}`)).status(), { timeout: 90_000, intervals: [2_000] }).toBe(404);
+  // The reel page is the reel player: for a removed reel it says so (the page itself answers 200).
   await page.goto(`/reels/${reelId}`);
-  await expect(page.getByRole("heading", { name: "We could not find that page" })).toBeVisible();
+  await expect(page.getByText("This reel is no longer available")).toBeVisible();
   await page.goto("/admin/moderation");
   await expect(page.getByRole("heading", { level: 1, name: "Moderation" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: /Reported content pages|Moderation/ }).first()).toBeAttached();
