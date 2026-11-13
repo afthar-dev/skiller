@@ -9,6 +9,8 @@ export type NavItem = {
   permission?: string;
   /** Shown in the phone bottom bar. Studio and Admin stay in the sidebar and user menu only. */
   bottom: boolean;
+  /** A count shown on the entry. */
+  badge?: "messages";
 };
 
 /** Any one of these opens the Admin entry. They are the platform's admin-area permissions. */
@@ -36,7 +38,7 @@ export function navItems(me: Me | null): NavItem[] {
     { label: "Home", href: "/home", icon: House, bottom: true },
     { label: "Courses", href: "/courses", icon: BookOpen, bottom: true },
     { label: "Reels", href: "/reels", icon: Clapperboard, bottom: true },
-    { label: "Messages", href: soon("messages"), icon: MessageCircle, bottom: true },
+    { label: "Messages", href: "/messages", icon: MessageCircle, bottom: true, badge: "messages" },
     { label: "Profile", href: me ? `/u/${me.profile.handle}` : "/home", icon: UserRound, bottom: true },
   ];
   if (me?.profile.isCreator) {

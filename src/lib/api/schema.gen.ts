@@ -15618,6 +15618,8 @@ export interface operations {
     Conversations_list: {
         parameters: {
             query?: {
+                /** @description true lists the archived conversations instead of the inbox. */
+                archived?: boolean;
                 /** @description `nextCursor` from the previous page. */
                 cursor?: string;
                 /** @description Page size, 1-100 (default 20). */
@@ -15796,6 +15798,8 @@ export interface operations {
     Conversations_messages: {
         parameters: {
             query?: {
+                /** @description A message id: return the messages after it, oldest first (no cursor), up to `limit`. */
+                after?: string;
                 /** @description `nextCursor` from the previous page. */
                 cursor?: string;
                 /** @description Page size, 1-100 (default 20). */

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/features/auth";
+import { UnreadBadge } from "@/features/messaging";
 import { cn } from "@/lib/utils";
 import { isActive, navItems } from "./nav-items";
 
@@ -38,7 +39,13 @@ export function BottomNav() {
                     active ? "opacity-100" : "opacity-0",
                   )}
                 />
-                <item.icon className={cn("size-5", active && "text-link")} aria-hidden />
+                <span className="relative">
+                  <span className="relative">
+                  <item.icon className={cn("size-5", active && "text-link")} aria-hidden />
+                  {item.badge === "messages" && <UnreadBadge className="absolute -top-1.5 -right-2.5" />}
+                </span>
+                  {item.badge === "messages" && <UnreadBadge className="absolute -top-1.5 -right-2.5" />}
+                </span>
                 <span className="max-w-full truncate">{item.label}</span>
               </Link>
             </li>

@@ -22,12 +22,12 @@ describe("navItems", () => {
   it("lists the five decided items in order", () => {
     expect(labels(base)).toEqual(["Home", "Courses", "Reels", "Messages", "Profile"]);
   });
-  it("sends Courses to the catalog, Reels to the feed, not-yet-built sections to /soon and Profile to the member's page", () => {
+  it("sends Courses to the catalog, Reels to the feed, Messages to the inbox and Profile to the member's page", () => {
     const byLabel = Object.fromEntries(navItems(base).map((i) => [i.label, i.href]));
     expect(byLabel.Home).toBe("/home");
     expect(byLabel.Courses).toBe("/courses");
     expect(byLabel.Reels).toBe("/reels");
-    expect(byLabel.Messages).toMatch(/^\/soon/);
+    expect(byLabel.Messages).toBe("/messages");
     expect(byLabel.Profile).toBe("/u/ada");
   });
   it("shows Studio only to creators", () => {

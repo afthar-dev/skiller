@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { useSession } from "@/features/auth";
+import { UnreadBadge } from "@/features/messaging";
 import { NotificationsBell } from "@/features/notifications";
 import { cn } from "@/lib/utils";
 import { isActive, navItems } from "./nav-items";
@@ -58,6 +59,7 @@ export function MemberSidebar() {
                 >
                   <item.icon className="size-5" aria-hidden />
                   {item.label}
+                  {item.badge === "messages" && <UnreadBadge className="ml-auto" />}
                 </Link>
               </li>
             );

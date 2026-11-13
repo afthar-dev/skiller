@@ -31,8 +31,8 @@ export const NOTE_MAX = 500;
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  target: { type: "REEL" | "REEL_COMMENT"; id: string };
-  /** "this reel" or "this comment", for the heading. */
+  target: { type: ReportBody["targetType"]; id: string };
+  /** "this reel", "this comment" or "this message", for the heading. */
   subject: string;
 };
 

@@ -119,7 +119,7 @@ describe("gig page", () => {
     publicFetch.mockResolvedValue(gig());
     session.value = { status: "signedIn", me: { profile: { handle: "bob" } }, error: null, retry: () => {} };
     const { unmount } = render(await GigPage(props()));
-    expect(screen.getByRole("link", { name: /Message seller/ })).toHaveAttribute("href", "/messages/new?gig=g1");
+    expect(screen.getByRole("link", { name: /Message seller/ })).toHaveAttribute("href", "/messages/new?gig=g1&slug=logo-design");
     unmount();
     session.value = { status: "signedIn", me: { profile: { handle: "Ada" } }, error: null, retry: () => {} };
     render(await GigPage(props()));

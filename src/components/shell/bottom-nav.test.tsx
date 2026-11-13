@@ -7,6 +7,8 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 let meValue: unknown = null;
 vi.mock("@/features/auth", () => ({ useSession: () => ({ me: meValue }) }));
 
+vi.mock("@/features/messaging", () => ({ UnreadBadge: () => null }));
+
 import { BottomNav } from "./bottom-nav";
 
 const me = (isCreator: boolean, permissions: string[] = []) => ({
