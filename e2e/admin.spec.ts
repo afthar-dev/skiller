@@ -398,8 +398,12 @@ test("a member without admin permission gets the same 404 at /admin as for any m
 
 test("a moderator who types a money address gets the no-access page, not the money", async ({ page, playwright }) => {
   const moderator = await staffMember(playwright, "Mo Derator Two", ["moderator"]);
-  await openAdmin(page, moderator.email, "/admin/refunds", /Refunds|Overview|We could not/);
+  await openAdmin(page, moderator.email, "/admin/refunds", "Refunds");
+  await expect(page.getByRole("heading", { name: "Refunds", level: 1 })).toBeVisible();
   await expect(page.getByText("You don't have access", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "We could not find that page" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Approve refund/ })).toHaveCount(0);
+  await expect(page.getByRole("table")).toHaveCount(0);
   await moderator.call.dispose();
 });
 

@@ -114,6 +114,32 @@ describe("DataTable with url filters", () => {
     );
   }
 
+  it("back and forward re-render the list the url names, with the earlier filter and cursor", async () => {
+    const pages = {
+      "|": { items: [{ id: "1", name: "first" }], nextCursor: "c2" },
+      "|c2": { items: [{ id: "2", name: "second" }], nextCursor: null },
+      "b|": { items: [{ id: "3", name: "filtered" }], nextCursor: null },
+    };
+    render(<Page pages={pages} />);
+    await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await userEvent.click(screen.getByRole("button", { name: "filter" }));
+    expect(screen.getByText("filtered")).toBeInTheDocument();
+    // The browser's Back restores an earlier url without calling push.
+    const popTo = (next: string) =>
+      act(() => {
+        url = next;
+        listeners.forEach((l) => l());
+      });
+    popTo("/admin/users?cursor=c2");
+    expect(screen.getByText("second")).toBeInTheDocument();
+    expect(screen.queryByText("filtered")).not.toBeInTheDocument();
+    popTo("/admin/users");
+    expect(screen.getByText("first")).toBeInTheDocument();
+    popTo("/admin/users?q=b");
+    expect(screen.getByText("filtered")).toBeInTheDocument();
+    expect(screen.queryByText("first")).not.toBeInTheDocument();
+  });
+
   it("moves with the API cursor, and a filter change returns to the first page of the new filter", async () => {
     const pages = {
       "|": { items: [{ id: "1", name: "first" }], nextCursor: "c2" },

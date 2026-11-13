@@ -121,6 +121,26 @@ describe("refunds", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("after a lost connection a second press is one new request, which the API answers with the refund's real state", async () => {
+    let calls = 0;
+    routes({
+      "GET /v1/admin/refunds": () => ok({ items: [refund()], nextCursor: null }),
+      "POST /v1/admin/refunds/{id}/approve": () => {
+        calls += 1;
+        if (calls === 1) throw new TypeError("Failed to fetch");
+        return fail(409, "REFUND_NOT_PENDING", null, "This refund was already decided");
+      },
+    });
+    renderWithClient(<RefundsList />);
+    await userEvent.click(await screen.findByRole("button", { name: "Approve refund rf1" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve refund" }));
+    await screen.findByRole("alert");
+    expect(api.POST).toHaveBeenCalledTimes(1);
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve refund" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("This refund was already decided"));
+    expect(api.POST).toHaveBeenCalledTimes(2);
+  });
+
   it("rejecting needs a reason, sent verbatim as the note", async () => {
     routes({
       "GET /v1/admin/refunds": () => ok({ items: [refund()], nextCursor: null }),
