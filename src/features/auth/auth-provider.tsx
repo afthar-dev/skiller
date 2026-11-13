@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, api, onSessionLost, refreshSession, setAccessToken, unwrap } from "@/lib/api";
+import { emitSessionEnded } from "./session-events";
 import { SessionContext, type Me, type Session } from "./use-session";
 
 const CHANNEL = "skiller-auth";
@@ -86,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMe(null);
       setStatus("signedOut");
       queryClient.clear();
+      emitSessionEnded();
       if (!lost || redirected.current) return;
       redirected.current = true;
       const here = pathRef.current ?? "/";
