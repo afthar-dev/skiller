@@ -4195,6 +4195,369 @@ export interface components {
             conversationId: string;
             message: components["schemas"]["Message"];
         };
+        AdminUserRow: {
+            id: string;
+            email: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "DELETED";
+            handle: string | null;
+            displayName: string | null;
+            /** @description Keys of the active platform-wide roles. */
+            roles: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        UserRoleGrant: {
+            id: string;
+            userId: string;
+            roleKey: string;
+            orgId: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AuditEntry: {
+            id: string;
+            actorId: string | null;
+            action: string;
+            targetType: string;
+            targetId: string;
+            /** @description The state before the change, as recorded; null when there was none. */
+            before: unknown;
+            /** @description The state after the change, as recorded; null when there was none. */
+            after: unknown;
+            ip: string | null;
+            requestId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AdminUserDetail: {
+            user: {
+                id: string;
+                email: string;
+                /** @enum {string} */
+                status: "ACTIVE" | "SUSPENDED" | "DELETED";
+                /** Format: date-time */
+                emailVerifiedAt: string | null;
+                /** Format: date-time */
+                createdAt: string;
+            };
+            profile: {
+                id: string;
+                handle: string;
+                displayName: string;
+                headline: string | null;
+                avatarAssetId: string | null;
+                avatarUrl: string | null;
+            } | null;
+            /** @description Every grant, platform and organization, expired ones included. */
+            roles: components["schemas"]["UserRoleGrant"][];
+            activeSessions: number;
+            /** @description The 20 newest audit rows about this user. */
+            recentAudit: components["schemas"]["AuditEntry"][];
+        };
+        UserStatusChange: {
+            id: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED";
+            /** @description False when the user already had that status (nothing was audited). */
+            changed: boolean;
+        };
+        SessionsRevoked: {
+            id: string;
+            /** @description How many sessions were active before. */
+            revoked: number;
+        };
+        Role: {
+            id: string;
+            key: string;
+            name: string;
+            /** @enum {string} */
+            scope: "PLATFORM" | "ORG";
+            isSystem: boolean;
+            permissionKeys: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RoleList: {
+            items: components["schemas"]["Role"][];
+        };
+        Permission: {
+            key: string;
+            description: string;
+            module: string;
+            /** @description True when the key is no longer declared in code. */
+            orphan: boolean;
+        };
+        PermissionList: {
+            items: components["schemas"]["Permission"][];
+        };
+        HiddenState: {
+            id: string;
+            /** @description Whether the content is hidden after the call (a review hidden by the system alone stays hidden after an unhide). */
+            hidden: boolean;
+        };
+        ModerationQueueItem: {
+            /** @enum {string} */
+            targetType: "REEL" | "REEL_COMMENT" | "COURSE_REVIEW" | "COURSE_QA" | "GIG_MESSAGE" | "GIG";
+            targetId: string;
+            ownerId: string | null;
+            reportCount: number;
+            /** @description Open reports by reason (SPAM, HARASSMENT, HATE, SEXUAL, VIOLENCE, MISINFORMATION, COPYRIGHT, OTHER). */
+            reasons: {
+                [key: string]: number;
+            };
+            /** Format: date-time */
+            firstReportedAt: string;
+            /** Format: date-time */
+            lastReportedAt: string;
+            /** @description Held back automatically when the report threshold was reached. */
+            autoHidden: boolean;
+            /** @description A short description of the content; null when it is gone. */
+            preview: {
+                /** @description Plain text. */
+                text: string;
+                status: string;
+            } | null;
+        };
+        ModerationDecision: {
+            /** @enum {string} */
+            targetType: "REEL" | "REEL_COMMENT" | "COURSE_REVIEW" | "COURSE_QA" | "GIG_MESSAGE" | "GIG";
+            targetId: string;
+            /** @enum {string} */
+            decision: "UPHELD" | "DISMISSED";
+            reports: number;
+            /** @description Upheld: the strike the author received. */
+            strike: {
+                id: string;
+                /** Format: date-time */
+                expiresAt: string;
+            } | null;
+            /**
+             * Format: date-time
+             * @description Upheld: the author is barred from posting until then (three active strikes).
+             */
+            restrictedUntil: string | null;
+            /** @description Dismissed: held-back content came back. */
+            restored: boolean;
+        };
+        AdminCategory: {
+            id: string;
+            slug: string;
+            name: string;
+            position: number;
+            isActive: boolean;
+        };
+        AdminCategoryList: {
+            items: components["schemas"]["AdminCategory"][];
+        };
+        /** @description Who a campaign goes to. Every criterion is optional and the ones present must all hold; `{}` is every active member. */
+        CampaignSegment: {
+            roles?: string[];
+            plan?: string[];
+            interests?: string[];
+            /** @description Members active within the last `withinDays` days, or not active for `inactiveDays` days. */
+            lastActive?: {
+                withinDays: number;
+            } | {
+                inactiveDays: number;
+            };
+            hasPurchased?: boolean;
+        };
+        Campaign: {
+            id: string;
+            name: string;
+            subject: string;
+            bodyMarkdown: string;
+            segment: components["schemas"]["CampaignSegment"];
+            /** @enum {string} */
+            status: "DRAFT" | "SCHEDULED" | "SENDING" | "PAUSED" | "SENT" | "CANCELLED";
+            /** Format: date-time */
+            scheduledAt: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description Fixed when sending starts; null before. */
+            audienceSize: number | null;
+            createdById: string;
+            lastEditedById: string;
+            approvedById: string | null;
+            /** Format: date-time */
+            approvedAt: string | null;
+            stats: {
+                delivered: number;
+                opened: number;
+                clicked: number;
+                bounced: number;
+                complained: number;
+                failed: number;
+                unknown: number;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CampaignDetail: components["schemas"]["Campaign"] & {
+            /** @description Recipients by state. */
+            recipients: {
+                [key: string]: number;
+            };
+            /** @description Skipped recipients by reason. */
+            skipped: {
+                [key: string]: number;
+            };
+        };
+        CampaignPreview: {
+            /** @description Active members the segment matches right now. A count only. */
+            audience: number;
+            /** @description True above 10,000 members: another admin must approve before sending. */
+            requiresApproval: boolean;
+        };
+        CampaignTestSent: {
+            /** @enum {boolean} */
+            sent: true;
+        };
+        AnalyticsMetric: {
+            key: string;
+            label: string;
+            /** @enum {string} */
+            group: "users" | "sales" | "learning" | "reels" | "gigs" | "campaigns" | "moderation";
+            /** @enum {string} */
+            unit: "count" | "paise";
+            /**
+             * @description `sum`: the range total adds the days up. `latest`: the last day's value (a level or a distinct count).
+             * @enum {string}
+             */
+            aggregation: "sum" | "latest";
+            /** @description True for estimates (HyperLogLog). */
+            approximate: boolean;
+            /** @description A count is a JSON number; a money metric (unit `paise`) is paise as a decimal string. */
+            value: number | string;
+            /** @description The IST day a `latest` value is from; null for sums and when nothing was rolled up. */
+            asOf: string | null;
+        };
+        AnalyticsOverview: {
+            from: string;
+            to: string;
+            days: number;
+            /** @description The newest rolled-up IST day in the range. */
+            dataThrough: string | null;
+            metrics: components["schemas"]["AnalyticsMetric"][];
+        };
+        AnalyticsSeries: {
+            from: string;
+            to: string;
+            keys: {
+                key: string;
+                label: string;
+                /** @enum {string} */
+                unit: "count" | "paise";
+                approximate: boolean;
+            }[];
+            dataThrough: string | null;
+            points: {
+                day: string;
+                /** @description By metric key. */
+                values: {
+                    [key: string]: number | string;
+                };
+            }[];
+        };
+        AnalyticsFunnel: {
+            from: string;
+            to: string;
+            dataThrough: string | null;
+            note: string;
+            stages: {
+                key: string;
+                label: string;
+                count: number;
+            }[];
+        };
+        AnalyticsRebuildAccepted: {
+            jobId: string;
+            from: string;
+            to: string;
+        };
+        Setting: {
+            key: string;
+            /** @description The stored value, or the default when none is stored. Its type is the type of `default`. */
+            value: number | string | boolean;
+            default: number | string | boolean;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        SettingList: {
+            items: components["schemas"]["Setting"][];
+        };
+        SettingSaved: {
+            key: string;
+            value: number | string | boolean;
+        };
+        FeatureFlag: {
+            key: string;
+            enabled: boolean;
+            /** @description Null: on for everyone while enabled. With rules the user must be in `allowUserIds` or fall in the first `percent` buckets. */
+            rules: {
+                allowUserIds?: string[];
+                /** @description 0 to 100. */
+                percent?: number;
+            } | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        FeatureFlagList: {
+            items: components["schemas"]["FeatureFlag"][];
+        };
+        OutboxDeadEvent: {
+            id: string;
+            type: string;
+            /** @description The event as it was enqueued. */
+            payload: {
+                [key: string]: unknown;
+            };
+            attempts: number;
+            lastError: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            deadAt: string;
+        };
+        AdminPayoutAccount: components["schemas"]["PayoutAccount"] & {
+            /** @enum {string} */
+            ownerType: "USER" | "ORG";
+            ownerId: string;
+            /** @description DUPLICATE_PAN or NAME_MISMATCH while the account is held for review. */
+            reviewFlag: string | null;
+        };
+        AdminSubscription: {
+            id: string;
+            /** @enum {string} */
+            ownerType: "USER" | "ORG";
+            ownerId: string;
+            /** @enum {string} */
+            status: "INCOMPLETE" | "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELLED" | "EXPIRED";
+            plan: {
+                key: string;
+                name: string;
+                versionId: string;
+                /** @enum {string} */
+                interval: "MONTH" | "YEAR";
+                pricePaise: components["schemas"]["Money"];
+                commissionBps: number;
+            };
+            /** Format: date-time */
+            currentPeriodEnd: string | null;
+            cancelAtPeriodEnd: boolean;
+            /** Format: date-time */
+            graceEndsAt: string | null;
+            razorpaySubscriptionId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
         ErrorResponse: {
             error: {
                 /**
@@ -4714,6 +5077,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AuditEntry"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -4757,6 +5132,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["OutboxDeadEvent"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -4795,6 +5182,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleList"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -4843,6 +5239,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Role"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -4881,6 +5286,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionList"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -4921,6 +5335,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -4968,6 +5389,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The role after the edit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Role"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -5017,6 +5447,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRoleGrant"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -5058,6 +5497,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -6460,6 +6906,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ModerationQueueItem"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -6507,6 +6965,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationDecision"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -6554,6 +7021,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationDecision"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7159,6 +7635,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AdminUserRow"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7199,6 +7687,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7245,6 +7742,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The user, suspended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserStatusChange"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7285,6 +7791,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The user, active again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserStatusChange"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7325,6 +7840,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsRevoked"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7363,6 +7887,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingList"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7409,6 +7942,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingSaved"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7447,6 +7989,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlagList"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -7496,6 +8047,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -8454,6 +9014,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -8513,6 +9082,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanVersion"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -8989,6 +9567,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AdminSubscription"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10133,6 +10723,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AdminPayoutAccount"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -10181,6 +10783,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPayoutAccount"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11910,6 +12521,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCategoryList"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11956,6 +12576,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCategory"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -11996,6 +12625,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -12044,6 +12680,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCategory"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -12087,6 +12732,56 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Courses in review, longest waiting first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            /** @enum {string} */
+                            ownerType: "USER" | "ORG";
+                            ownerId: string;
+                            slug: string;
+                            slugLocked: boolean;
+                            title: string;
+                            subtitle: string | null;
+                            description: string;
+                            categoryId: string;
+                            /** @enum {string} */
+                            level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                            language: string;
+                            tags: string[];
+                            /** @description Integer paise as a decimal string. */
+                            pricePaise: string;
+                            thumbnailAssetId: string | null;
+                            promoVideoAssetId: string | null;
+                            /** @enum {string} */
+                            status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                            /** Format: date-time */
+                            flaggedAt: string | null;
+                            flagReason: string | null;
+                            /** Format: date-time */
+                            submittedAt: string | null;
+                            rejectionReason: string | null;
+                            /** Format: date-time */
+                            publishedAt: string | null;
+                            createdById: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** @description Null until 3 learners rated. */
+                            ratingAvg: number | null;
+                            ratingCount: number;
+                            enrolmentCount: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -12127,6 +12822,53 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The course, now PUBLISHED. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        ownerType: "USER" | "ORG";
+                        ownerId: string;
+                        slug: string;
+                        slugLocked: boolean;
+                        title: string;
+                        subtitle: string | null;
+                        description: string;
+                        categoryId: string;
+                        /** @enum {string} */
+                        level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                        language: string;
+                        tags: string[];
+                        /** @description Integer paise as a decimal string. */
+                        pricePaise: string;
+                        thumbnailAssetId: string | null;
+                        promoVideoAssetId: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** Format: date-time */
+                        flaggedAt: string | null;
+                        flagReason: string | null;
+                        /** Format: date-time */
+                        submittedAt: string | null;
+                        rejectionReason: string | null;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        createdById: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** @description Null until 3 learners rated. */
+                        ratingAvg: number | null;
+                        ratingCount: number;
+                        enrolmentCount: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -12173,6 +12915,53 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The course, back to DRAFT with the reason. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        ownerType: "USER" | "ORG";
+                        ownerId: string;
+                        slug: string;
+                        slugLocked: boolean;
+                        title: string;
+                        subtitle: string | null;
+                        description: string;
+                        categoryId: string;
+                        /** @enum {string} */
+                        level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                        language: string;
+                        tags: string[];
+                        /** @description Integer paise as a decimal string. */
+                        pricePaise: string;
+                        thumbnailAssetId: string | null;
+                        promoVideoAssetId: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** Format: date-time */
+                        flaggedAt: string | null;
+                        flagReason: string | null;
+                        /** Format: date-time */
+                        submittedAt: string | null;
+                        rejectionReason: string | null;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        createdById: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** @description Null until 3 learners rated. */
+                        ratingAvg: number | null;
+                        ratingCount: number;
+                        enrolmentCount: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -12219,6 +13008,53 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The course, flagged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        ownerType: "USER" | "ORG";
+                        ownerId: string;
+                        slug: string;
+                        slugLocked: boolean;
+                        title: string;
+                        subtitle: string | null;
+                        description: string;
+                        categoryId: string;
+                        /** @enum {string} */
+                        level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                        language: string;
+                        tags: string[];
+                        /** @description Integer paise as a decimal string. */
+                        pricePaise: string;
+                        thumbnailAssetId: string | null;
+                        promoVideoAssetId: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** Format: date-time */
+                        flaggedAt: string | null;
+                        flagReason: string | null;
+                        /** Format: date-time */
+                        submittedAt: string | null;
+                        rejectionReason: string | null;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        createdById: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** @description Null until 3 learners rated. */
+                        ratingAvg: number | null;
+                        ratingCount: number;
+                        enrolmentCount: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -12265,6 +13101,53 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The course, back on the catalog. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        ownerType: "USER" | "ORG";
+                        ownerId: string;
+                        slug: string;
+                        slugLocked: boolean;
+                        title: string;
+                        subtitle: string | null;
+                        description: string;
+                        categoryId: string;
+                        /** @enum {string} */
+                        level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "ALL";
+                        language: string;
+                        tags: string[];
+                        /** @description Integer paise as a decimal string. */
+                        pricePaise: string;
+                        thumbnailAssetId: string | null;
+                        promoVideoAssetId: string | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                        /** Format: date-time */
+                        flaggedAt: string | null;
+                        flagReason: string | null;
+                        /** Format: date-time */
+                        submittedAt: string | null;
+                        rejectionReason: string | null;
+                        /** Format: date-time */
+                        publishedAt: string | null;
+                        createdById: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** @description Null until 3 learners rated. */
+                        ratingAvg: number | null;
+                        ratingCount: number;
+                        enrolmentCount: number;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13487,6 +14370,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenState"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13533,6 +14425,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenState"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13579,6 +14480,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenState"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13625,6 +14535,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenState"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13671,6 +14590,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenState"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -13717,6 +14645,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenState"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -16032,11 +16969,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Campaign"][];
+                        nextCursor: string | null;
+                    };
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16096,11 +17039,14 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The new draft. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Campaign"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16142,11 +17088,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CampaignDetail"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16207,11 +17156,14 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Campaign"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16253,11 +17205,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CampaignPreview"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16299,11 +17254,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CampaignTestSent"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16345,11 +17303,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Campaign"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16398,11 +17359,14 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Campaign"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16444,11 +17408,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Campaign"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16490,11 +17457,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Campaign"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16536,11 +17506,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Campaign"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16642,6 +17615,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOverview"];
+                };
+            };
             /** @description ANALYTICS_RANGE_INVALID: bad dates, from after to, or more than 2 years. */
             400: {
                 headers: {
@@ -16696,6 +17678,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSeries"];
+                };
+            };
             /** @description ANALYTICS_RANGE_INVALID, ANALYTICS_UNKNOWN_METRIC */
             400: {
                 headers: {
@@ -16748,11 +17739,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AnalyticsFunnel"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16799,11 +17793,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The daily series as CSV, one row per IST day, one column per metric key after `day`. Money columns are paise. Text cells are protected against spreadsheet formulas. Sent as an attachment: the file name is in `Content-Disposition`. */
             200: {
                 headers: {
+                    /** @description attachment; filename=... */
+                    "Content-Disposition"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/csv": string;
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -16850,6 +17849,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The rebuild was queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsRebuildAccepted"];
+                };
+            };
             /** @description ANALYTICS_RANGE_INVALID: bad dates, from after to, today or later, or more than 31 days. */
             400: {
                 headers: {
