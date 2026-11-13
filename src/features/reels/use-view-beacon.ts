@@ -11,7 +11,7 @@ export const VIEW_MIN_GAP_MS = 5_000;
 type Mode = "now" | "hide" | "leave";
 
 /**
- * Tells the API how long a reel has been watched. `onPlay`/`onPause` are the video's events; the clock only runs while it plays.
+ * Tells the API how long a reel has been watched. `onPlay` is the video's `playing` event (a frame is on screen), `onPause`/`onWaiting` its pause and buffering; the clock only runs while it really plays.
  * The first beacon goes at 3 s of watching, later ones on pause, when the tab is hidden, on page hide and on leaving, each carrying the
  * best (longest) seconds so far and only when that is more than the API already has. Two beacons are at least 5 s apart: one that would
  * come too early waits for the gap (also after the reel is left), except at page hide, where there is no later.
@@ -102,5 +102,5 @@ export function useViewBeacon(reelId: string) {
     };
   }, [send, stopClock]);
 
-  return useMemo(() => ({ onPlay, onPause }), [onPlay, onPause]);
+  return useMemo(() => ({ onPlay, onPause, onWaiting: stopClock }), [onPlay, onPause, stopClock]);
 }

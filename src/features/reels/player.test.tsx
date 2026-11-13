@@ -25,7 +25,7 @@ const hls = vi.hoisted(() => {
 });
 vi.mock("hls.js", () => ({ default: hls.FakeHls }));
 
-const beacon = vi.hoisted(() => ({ onPlay: vi.fn(), onPause: vi.fn() }));
+const beacon = vi.hoisted(() => ({ onPlay: vi.fn(), onPause: vi.fn(), onWaiting: vi.fn() }));
 vi.mock("./use-view-beacon", () => ({ useViewBeacon: () => beacon }));
 
 import { Player } from "./player";
@@ -174,13 +174,18 @@ describe("Player", () => {
     expect(document.querySelector("video")!.muted).toBe(false);
   });
 
-  it("reports play and pause of the video to the view beacon", () => {
+  it("starts the watch clock on playing, not on play, and stops it on pause, waiting and stalled", () => {
     render(<Player reel={reel} />);
     const video = document.querySelector("video")!;
     beacon.onPause.mockClear();
     fireEvent.play(video);
-    fireEvent.pause(video);
+    expect(beacon.onPlay).not.toHaveBeenCalled();
+    fireEvent.playing(video);
     expect(beacon.onPlay).toHaveBeenCalledTimes(1);
+    fireEvent.waiting(video);
+    fireEvent.stalled(video);
+    expect(beacon.onWaiting).toHaveBeenCalledTimes(2);
+    fireEvent.pause(video);
     expect(beacon.onPause).toHaveBeenCalledTimes(1);
   });
 

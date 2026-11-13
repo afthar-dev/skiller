@@ -44,6 +44,20 @@ describe("useViewBeacon", () => {
     expect(sent()).toEqual([3]);
   });
 
+  it("buffering never counts: a stall stops the clock until playing resumes", async () => {
+    const { result } = renderHook(() => useViewBeacon("r1"));
+    act(() => result.current.onPlay());
+    await advance(2000);
+    act(() => result.current.onWaiting());
+    await advance(10_000);
+    expect(post).not.toHaveBeenCalled();
+    act(() => result.current.onPlay());
+    await advance(800);
+    expect(post).not.toHaveBeenCalled();
+    await advance(300);
+    expect(sent()).toEqual([3]);
+  });
+
   it("sends nothing for a pause before 3 s", async () => {
     const { result } = renderHook(() => useViewBeacon("r1"));
     act(() => result.current.onPlay());

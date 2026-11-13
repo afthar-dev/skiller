@@ -59,7 +59,9 @@ export function Player({ reel, preload = false, className }: Props) {
           preload="none"
           poster={reel.media.poster ?? undefined}
           className="size-full object-contain"
-          onPlay={beacon.onPlay}
+          onPlaying={beacon.onPlay}
+          onWaiting={beacon.onWaiting}
+          onStalled={beacon.onWaiting}
           onPause={beacon.onPause}
         />
       )}
