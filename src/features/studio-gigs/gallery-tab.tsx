@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { useRef } from "react";
 import { UploadField } from "@/components/upload-field";
 import { Button } from "@/components/ui/button";
 import { SaveBadge } from "@/features/studio-courses";
@@ -26,12 +27,30 @@ function Picture({ assetId, label, size }: { assetId: string; label: string; siz
 export function GalleryTab({ gig, locked }: { gig: StudioGig; locked: boolean }) {
   const fields = useGigFields(gig.id);
   const gallery = gig.galleryAssetIds;
+  // The newest list the seller has asked for. The gig prop only changes when a save comes back, so building the next list from it would drop
+  // an edit made while another save was running. It follows the prop whenever no save of ours is in flight.
+  const latest = useRef(gallery);
+  const saving = useRef(0);
+  const shown = useRef(gallery);
+  shown.current = gallery;
+  if (saving.current === 0) latest.current = gallery;
 
-  function move(index: number, by: -1 | 1) {
-    const next = [...gallery];
-    const [item] = next.splice(index, 1);
-    next.splice(index + by, 0, item);
-    void fields.save("gallery", { galleryAssetIds: next });
+  function saveList(next: string[]) {
+    latest.current = next;
+    saving.current++;
+    void fields.save("gallery", { galleryAssetIds: next }).finally(() => {
+      saving.current--;
+      if (saving.current === 0) latest.current = shown.current; // all saves are back: the gig prop is the truth again
+    });
+  }
+
+  function move(assetId: string, by: -1 | 1) {
+    const next = [...latest.current];
+    const index = next.indexOf(assetId);
+    if (index < 0 || index + by < 0 || index + by >= next.length) return;
+    next.splice(index, 1);
+    next.splice(index + by, 0, assetId);
+    saveList(next);
   }
 
   return (
@@ -73,13 +92,13 @@ export function GalleryTab({ gig, locked }: { gig: StudioGig; locked: boolean })
                 <Picture assetId={assetId} label={`Gallery picture ${i + 1}`} size="256" />
                 {!locked && (
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" size="sm" aria-label={`Move picture ${i + 1} earlier`} disabled={i === 0} onClick={() => move(i, -1)}>
+                    <Button type="button" variant="outline" size="sm" aria-label={`Move picture ${i + 1} earlier`} disabled={i === 0} onClick={() => move(assetId, -1)}>
                       <ArrowUp aria-hidden />
                     </Button>
-                    <Button type="button" variant="outline" size="sm" aria-label={`Move picture ${i + 1} later`} disabled={i === gallery.length - 1} onClick={() => move(i, 1)}>
+                    <Button type="button" variant="outline" size="sm" aria-label={`Move picture ${i + 1} later`} disabled={i === gallery.length - 1} onClick={() => move(assetId, 1)}>
                       <ArrowDown aria-hidden />
                     </Button>
-                    <Button type="button" variant="outline" size="sm" aria-label={`Remove picture ${i + 1}`} onClick={() => void fields.save("gallery", { galleryAssetIds: gallery.filter((id) => id !== assetId) })}>
+                    <Button type="button" variant="outline" size="sm" aria-label={`Remove picture ${i + 1}`} onClick={() => saveList(latest.current.filter((id) => id !== assetId))}>
                       Remove
                     </Button>
                   </div>
@@ -99,7 +118,7 @@ export function GalleryTab({ gig, locked }: { gig: StudioGig; locked: boolean })
               maxBytes={10 * 1024 * 1024}
               label="Add a gallery picture"
               hint="JPEG, PNG or WebP, up to 10 MB each."
-              onReady={(assetId) => (gallery.includes(assetId) ? undefined : fields.save("gallery", { galleryAssetIds: [...gallery, assetId] }))}
+              onReady={(assetId) => (latest.current.includes(assetId) ? undefined : saveList([...latest.current, assetId]))}
             />
           ))}
       </section>

@@ -75,6 +75,20 @@ describe("gig gallery", () => {
     expect(screen.getByRole("button", { name: "Move picture 1 earlier" })).toBeDisabled();
   });
 
+  it("two quick removals both stick: each is built from the latest list, not the one on screen", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    api.PATCH.mockImplementationOnce(async (_p: string, o: { body: object }) => {
+      await held;
+      return ok({ ...data, ...o.body });
+    });
+    renderWithClient(<GalleryTab gig={data} locked={false} />);
+    await userEvent.click(screen.getByRole("button", { name: "Remove picture 1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove picture 2" }));
+    await waitFor(() => expect(patched()).toEqual({ galleryAssetIds: ["a3"] }));
+    release();
+  });
+
   it("stops offering uploads when the gallery is full", () => {
     data = studioGig({ galleryAssetIds: Array.from({ length: 10 }, (_, i) => `a${i}`) });
     renderWithClient(<GalleryTab gig={data} locked={false} />);
