@@ -1,17 +1,16 @@
 "use client";
 
-import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { useSession } from "@/features/auth";
 import { api, ApiError, unwrap } from "@/lib/api";
-import { addPendingReel, removePendingReel, usePendingReelIds } from "./pending";
 import { isSettling } from "./status";
 import type { AccountAnalytics, LinkChoice, ReelLink, SingleAnalytics, StudioReel } from "./types";
 
 export const POLL_SETTLING_MS = 5_000;
 
 export const studioReelKeys = {
-  published: (handle: string) => ["studio", "reels", "published", handle.toLowerCase()] as const,
+  mine: (userId: string) => ["studio", "reels", "mine", userId] as const,
   one: (id: string) => ["studio", "reels", "one", id] as const,
   analytics: ["studio", "reels", "analytics"] as const,
   reelAnalytics: (id: string) => ["studio", "reels", "analytics", id] as const,
@@ -41,54 +40,35 @@ export type MyReels = {
 };
 
 /**
- * My reels, newest first: the published ones from my profile list, plus the ones this browser posted that are not live yet (processing,
- * held by the daily limit, failed), each followed by its id. A posted reel that has gone live shows once, from either source.
+ * My reels in every state but deleted, newest first, from the studio list. While any of them is still processing the list is asked again
+ * every few seconds, so a reel turns Published by itself.
  */
 export function useMyReels(): MyReels {
   const { me } = useSession();
-  const handle = me?.profile.handle ?? "";
   const userId = me?.profile.userId;
-  const published = useInfiniteQuery({
-    queryKey: studioReelKeys.published(handle),
-    enabled: !!handle,
+  const mine = useInfiniteQuery({
+    queryKey: studioReelKeys.mine(userId ?? ""),
+    enabled: !!userId,
     initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam }) => unwrap(await api.GET("/v1/profiles/{handle}/reels", { params: { path: { handle }, query: { limit: 20, ...(pageParam ? { cursor: pageParam } : {}) } } })) as { items: StudioReel[]; nextCursor: string | null },
+    queryFn: async ({ pageParam }) => unwrap(await api.GET("/v1/studio/reels", { params: { query: { limit: 20, ...(pageParam ? { cursor: pageParam } : {}) } } })) as { items: StudioReel[]; nextCursor: string | null },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchInterval: (query) => (query.state.data?.pages.some((page) => page.items.some(isSettling)) ? POLL_SETTLING_MS : false),
     staleTime: 15_000,
   });
-  const pendingIds = usePendingReelIds(userId);
-  const pending = useQueries({
-    queries: pendingIds.map((id) => ({
-      queryKey: studioReelKeys.one(id),
-      queryFn: async () => unwrap(await api.GET("/v1/reels/{id}", pathOf(id))) as StudioReel,
-      refetchInterval: (query: { state: { data?: StudioReel } }) => (query.state.data && isSettling(query.state.data) ? POLL_SETTLING_MS : false),
-      retry: false,
-      staleTime: 0,
-    })),
-  });
-
-  // A reel that is gone (deleted, or not mine any more) stops being followed.
-  const gone = pending.map((q, i) => (q.error instanceof ApiError && q.error.status === 404 ? pendingIds[i] : null)).filter((x): x is string => !!x);
-  const goneKey = gone.join(",");
-  useEffect(() => {
-    if (userId) goneKey.split(",").filter(Boolean).forEach((id) => removePendingReel(userId, id));
-  }, [goneKey, userId]);
-
   const reels = useMemo(() => {
     const byId = new Map<string, StudioReel>();
-    for (const q of pending) if (q.data && q.data.status !== "DELETED") byId.set(q.data.id, q.data);
-    for (const page of published.data?.pages ?? []) for (const r of page.items) if (!byId.has(r.id)) byId.set(r.id, r);
-    return [...byId.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
-  }, [pending, published.data]);
+    for (const page of mine.data?.pages ?? []) for (const r of page.items) if (!byId.has(r.id)) byId.set(r.id, r);
+    return [...byId.values()];
+  }, [mine.data]);
 
   return {
     reels,
-    isPending: published.isPending && reels.length === 0,
-    error: published.error,
-    hasMore: !!published.hasNextPage,
-    loadingMore: published.isFetchingNextPage,
-    loadMore: () => void published.fetchNextPage(),
-    refetch: () => void published.refetch(),
+    isPending: mine.isPending && reels.length === 0,
+    error: mine.error,
+    hasMore: !!mine.hasNextPage,
+    loadingMore: mine.isFetchingNextPage,
+    loadMore: () => void mine.fetchNextPage(),
+    refetch: () => void mine.refetch(),
   };
 }
 
@@ -115,13 +95,11 @@ export type NewReel = { mediaAssetId: string; caption: string; commentsEnabled: 
 /** Posts a reel from a finished (or still processing) upload. The reel is followed in the Studio from then on. */
 export function useCreateReel() {
   const queryClient = useQueryClient();
-  const { me } = useSession();
   return useMutation({
     mutationFn: async (body: NewReel) => unwrap(await api.POST("/v1/reels", { body })) as StudioReel,
     onSuccess: (reel) => {
-      if (me) addPendingReel(me.profile.userId, reel.id);
       queryClient.setQueryData(studioReelKeys.one(reel.id), reel);
-      void queryClient.invalidateQueries({ queryKey: ["studio", "reels", "published"] });
+      void queryClient.invalidateQueries({ queryKey: ["studio", "reels", "mine"] });
     },
   });
 }
@@ -134,7 +112,7 @@ export function useUpdateReel(id: string) {
     mutationFn: async (body: ReelEdit) => unwrap(await api.PATCH("/v1/reels/{id}", { ...pathOf(id), body })) as StudioReel,
     onSuccess: (reel) => {
       queryClient.setQueryData(studioReelKeys.one(id), reel);
-      void queryClient.invalidateQueries({ queryKey: ["studio", "reels", "published"] });
+      void queryClient.invalidateQueries({ queryKey: ["studio", "reels", "mine"] });
     },
   });
 }
@@ -146,22 +124,20 @@ export function usePublishReel(id: string) {
     mutationFn: async () => unwrap(await api.POST("/v1/reels/{id}/publish", pathOf(id))) as StudioReel,
     onSuccess: (reel) => {
       queryClient.setQueryData(studioReelKeys.one(id), reel);
-      void queryClient.invalidateQueries({ queryKey: ["studio", "reels", "published"] });
+      void queryClient.invalidateQueries({ queryKey: ["studio", "reels", "mine"] });
     },
   });
 }
 
 export function useDeleteReel(id: string) {
   const queryClient = useQueryClient();
-  const { me } = useSession();
   return useMutation({
     mutationFn: async () => {
       unwrap(await api.DELETE("/v1/reels/{id}", pathOf(id)));
     },
     onSuccess: () => {
-      if (me) removePendingReel(me.profile.userId, id);
       queryClient.removeQueries({ queryKey: studioReelKeys.one(id) });
-      void queryClient.invalidateQueries({ queryKey: ["studio", "reels", "published"] });
+      void queryClient.invalidateQueries({ queryKey: ["studio", "reels", "mine"] });
       void queryClient.invalidateQueries({ queryKey: studioReelKeys.analytics });
     },
   });

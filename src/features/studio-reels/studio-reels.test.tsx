@@ -17,7 +17,6 @@ vi.mock("@/components/upload-field", () => ({ UploadField: () => <p>upload field
 
 import { LinkPicker } from "./link-picker";
 import { NewReelForm } from "./new-reel-form";
-import { addPendingReel, resetPendingReels } from "./pending";
 import { POLL_SETTLING_MS } from "./queries";
 import { ReelEditor } from "./reel-editor";
 import { ReelList } from "./reel-list";
@@ -51,7 +50,7 @@ const analytics = {
   upgradeRequired: true,
 };
 
-let published: StudioReel[] = [];
+let published: StudioReel[] | (() => StudioReel[]) = [];
 let byId: Record<string, StudioReel | (() => unknown)> = {};
 
 function setup(ui: React.ReactElement) {
@@ -67,12 +66,10 @@ beforeEach(() => {
   upload.state = "idle";
   upload.assetId = null;
   upload.reset = vi.fn();
-  window.localStorage.clear();
-  resetPendingReels();
   published = [];
   byId = {};
   api.GET.mockImplementation(async (path: string, opts: { params?: { path?: { id?: string } } }) => {
-    if (path === "/v1/profiles/{handle}/reels") return ok({ items: published, nextCursor: null });
+    if (path === "/v1/studio/reels") return ok({ items: typeof published === "function" ? published() : published, nextCursor: null });
     if (path === "/v1/studio/reels/analytics") return ok(analytics);
     if (path === "/v1/studio/reels/{id}/analytics") return ok({ ...analytics, reelId: opts.params!.path!.id, newFollowersScope: "creator" });
     if (path === "/v1/reels/{id}") {
@@ -128,10 +125,12 @@ describe("ReelList", () => {
   });
 
   it("holds a reel at the daily limit, says so, and publishes it when the day allows", async () => {
-    addPendingReel("me", "held1");
-    byId.held1 = reel("held1", { status: "LIMIT_REACHED", publishedAt: null, caption: "Held reel" });
+    published = [reel("held1", { status: "LIMIT_REACHED", publishedAt: null, caption: "Held reel" })];
     api.POST.mockResolvedValueOnce(fail(403, "ENTITLEMENT_LIMIT_REACHED"));
-    api.POST.mockResolvedValueOnce(ok(reel("held1", { caption: "Held reel" })));
+    api.POST.mockImplementationOnce(async () => {
+      published = [reel("held1", { caption: "Held reel" })];
+      return ok(published[0]);
+    });
     setup(<ReelList />);
     expect(await screen.findByText("Held by daily limit")).toBeInTheDocument();
     expect(screen.getByText(/saved and can go live after midnight/)).toBeInTheDocument();
@@ -150,9 +149,8 @@ describe("ReelList", () => {
 
   it("turns a processing reel into a published one by itself", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
-    addPendingReel("me", "p1");
     let calls = 0;
-    byId.p1 = () => ok(++calls < 2 ? reel("p1", { status: "PROCESSING", media: null, publishedAt: null, caption: "Fresh" }) : reel("p1", { caption: "Fresh" }));
+    published = () => [++calls < 2 ? reel("p1", { status: "PROCESSING", media: null, publishedAt: null, caption: "Fresh" }) : reel("p1", { caption: "Fresh" })];
     setup(<ReelList />);
     await act(async () => void (await vi.advanceTimersByTimeAsync(50)));
     expect(screen.getByText("Processing")).toBeInTheDocument();
@@ -162,23 +160,24 @@ describe("ReelList", () => {
     expect(screen.queryByText("Processing")).not.toBeInTheDocument();
   });
 
-  it("shows a failed reel with the reason, and stops following one that is gone", async () => {
-    addPendingReel("me", "f1");
-    addPendingReel("me", "gone1");
-    byId.f1 = reel("f1", { status: "FAILED", media: null, publishedAt: null, failureReason: "VIDEO_TOO_LONG", caption: "Too long" });
+  it("shows a failed reel with the reason", async () => {
+    published = [reel("f1", { status: "FAILED", media: null, publishedAt: null, failureReason: "VIDEO_TOO_LONG", caption: "Too long" })];
     setup(<ReelList />);
     expect(await screen.findByText("Failed")).toBeInTheDocument();
     expect(screen.getByText(/VIDEO_TOO_LONG/)).toBeInTheDocument();
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem("skiller:studio-reels:me") ?? "[]")).toEqual(["f1"]));
   });
 
-  it("shows a reel once when it is both pending and published", async () => {
-    addPendingReel("me", "a");
-    byId.a = reel("a");
-    published = [reel("a")];
+  it("lists reels in every state the API returns, newest first, however they were posted", async () => {
+    published = [
+      reel("n", { status: "PROCESSING", media: null, publishedAt: null, caption: "Newest" }),
+      reel("m", { status: "LIMIT_REACHED", publishedAt: null, caption: "Middle" }),
+      reel("o", { caption: "Oldest" }),
+    ];
     setup(<ReelList />);
-    await screen.findByText("Caption a");
-    expect(screen.getAllByText("Caption a")).toHaveLength(1);
+    await screen.findByText("Newest");
+    const order = screen.getAllByText(/^(Newest|Middle|Oldest)$/).map((e) => e.textContent);
+    expect(order).toEqual(["Newest", "Middle", "Oldest"]);
+    expect(api.GET).toHaveBeenCalledWith("/v1/studio/reels", expect.anything());
   });
 });
 
@@ -259,7 +258,6 @@ describe("NewReelForm", () => {
     expect(api.POST).toHaveBeenCalledWith("/v1/reels", { body: { mediaAssetId: "asset-1", caption: "Hello #world", commentsEnabled: false, linkedCourseId: "c1" } });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/studio/reels/new1"));
     expect(upload.reset).toHaveBeenCalled();
-    expect(JSON.parse(window.localStorage.getItem("skiller:studio-reels:me")!)).toEqual(["new1"]);
   });
 
   it("shows why a reel could not be posted and stays on the page", async () => {
