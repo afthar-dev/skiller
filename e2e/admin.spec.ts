@@ -72,7 +72,8 @@ test("a moderator upholds a report on a reel and the reel is gone", async ({ pag
   await expect(page.getByText("This reel is no longer available")).toBeVisible();
   await page.goto("/admin/moderation");
   await expect(page.getByRole("heading", { level: 1, name: "Moderation" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: /Reported content pages|Moderation/ }).first()).toBeAttached();
+  // The list has loaded: either more rows (a pager) or the empty state.
+  await expect(page.getByRole("navigation", { name: "Reported content pages" }).or(page.getByText("The queue is empty"))).toBeAttached();
   await expect(page.getByRole("button", { name: `Uphold reports on Reel ${reelId}` })).toHaveCount(0);
   await anon.dispose();
   await creator.call.dispose();
