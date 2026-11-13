@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Empty, Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
-import { AdminError } from "./errors";
+import { AdminError, isForbidden } from "./errors";
 
 export type Column<T> = {
   id: string;
@@ -42,7 +42,7 @@ type Props<T> = {
  */
 export function DataTable<T>({ label, columns, rowKey, query, cursor, onCursor, empty, filtered, onClear }: Props<T>) {
   if (query.isPending) return <Loading label={`Loading ${label.toLowerCase()}`} />;
-  if (query.error && !query.data) return <AdminError error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.error && (isForbidden(query.error) || !query.data)) return <AdminError error={query.error} onRetry={() => void query.refetch()} />;
   const page = query.data;
   if (!page || (page.items.length === 0 && !cursor)) {
     return (

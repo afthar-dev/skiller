@@ -5,7 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AdminError, AdminPage, ConfirmDialog, PermissionGate, StatusChip, adminMessage, filterControl, formatDateTime, usePermissions } from "@/features/admin-kit";
+import { AdminError, AdminPage, ConfirmDialog, PermissionGate, StatusChip, adminMessage, filterControl, isForbidden, formatDateTime, usePermissions } from "@/features/admin-kit";
 import { useRoles } from "@/features/admin-roles";
 import {
   useAdminUser,
@@ -37,7 +37,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 export function UserDetail({ userId }: { userId: string }) {
   const query = useAdminUser(userId);
   if (query.isPending) return <Loading label="Loading user" />;
-  if (query.error && !query.data) return <AdminError error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.error && (isForbidden(query.error) || !query.data)) return <AdminError error={query.error} onRetry={() => void query.refetch()} />;
   return <Detail userId={userId} detail={query.data as AdminUserDetail} />;
 }
 

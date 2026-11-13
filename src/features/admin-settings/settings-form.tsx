@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AdminError, AdminPage, ConfirmDialog, formatDateTime, humanize } from "@/features/admin-kit";
+import { AdminError, AdminPage, ConfirmDialog, formatDateTime, humanize, isForbidden } from "@/features/admin-kit";
 import { formatPaise } from "@/lib/money/format";
 import { useSaveSetting, useSettings, type Setting, type SettingValue } from "./queries";
 
@@ -43,7 +43,7 @@ export function SettingsForm() {
   const [notice, setNotice] = useState<string | null>(null);
 
   if (settings.isPending) return <Loading label="Loading settings" />;
-  if (settings.error && !settings.data) return <AdminError error={settings.error} onRetry={() => void settings.refetch()} />;
+  if (settings.error && (isForbidden(settings.error) || !settings.data)) return <AdminError error={settings.error} onRetry={() => void settings.refetch()} />;
   const items = settings.data!.items;
 
   const changes = items

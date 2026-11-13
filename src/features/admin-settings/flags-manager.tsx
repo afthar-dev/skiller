@@ -5,7 +5,7 @@ import { Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { AdminError, AdminPage, ConfirmDialog, StatusChip, formatDateTime, prettyJson } from "@/features/admin-kit";
+import { AdminError, AdminPage, ConfirmDialog, StatusChip, formatDateTime, prettyJson, isForbidden } from "@/features/admin-kit";
 import { useFlags, useSaveFlag, type Flag, type FlagRules } from "./queries";
 
 const KEY_PATTERN = /^[a-z][a-z0-9_]{1,62}$/;
@@ -126,7 +126,7 @@ export function FlagsManager() {
   const [notice, setNotice] = useState<string | null>(null);
 
   if (flags.isPending) return <Loading label="Loading flags" />;
-  if (flags.error && !flags.data) return <AdminError error={flags.error} onRetry={() => void flags.refetch()} />;
+  if (flags.error && (isForbidden(flags.error) || !flags.data)) return <AdminError error={flags.error} onRetry={() => void flags.refetch()} />;
 
   return (
     <AdminPage title="Feature flags" description="Switch features on for everyone, a percentage of members, or named members. Changes are recorded in the audit log.">

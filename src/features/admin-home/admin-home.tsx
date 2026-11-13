@@ -38,7 +38,7 @@ const QUEUES: Queue[] = [
     key: "payouts",
     label: "Payouts to decide",
     href: "/admin/payouts?status=REQUESTED",
-    permissions: ["payout.approve", "wallet.view_any"],
+    permissions: ["wallet.view_any"],
     load: async () => unwrap(await api.GET("/v1/admin/payouts", { params: { query: { limit: PAGE, status: "REQUESTED" } } })),
   },
 ];
@@ -47,7 +47,7 @@ const tile = "flex flex-col gap-1 rounded-xl border border-border p-4";
 
 function QueueTile({ queue }: { queue: Queue }) {
   const result = useQuery({ queryKey: ["admin", "home", queue.key], queryFn: queue.load });
-  const count = result.data ? `${result.data.items.length}${result.data.nextCursor ? "+" : ""}` : null;
+  const count = result.data && !isForbidden(result.error) ? `${result.data.items.length}${result.data.nextCursor ? "+" : ""}` : null;
   return (
     <Link href={queue.href} className={`${tile} h-full outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/60`}>
       <span className="text-sm text-muted-foreground">{queue.label}</span>
@@ -61,7 +61,7 @@ function QueueTile({ queue }: { queue: Queue }) {
 function Overview() {
   const result = useQuery({ queryKey: ["admin", "home", "overview"], queryFn: async () => unwrap(await api.GET("/v1/admin/analytics/overview", { params: { query: {} } })) });
   if (result.isPending) return <Loading label="Loading overview" />;
-  if (result.error && !result.data) return <AdminError error={result.error} onRetry={() => void result.refetch()} />;
+  if (result.error && (isForbidden(result.error) || !result.data)) return <AdminError error={result.error} onRetry={() => void result.refetch()} />;
   const { metrics, from, to, dataThrough } = result.data!;
   return (
     <section aria-label="Overview" className="flex flex-col gap-3">
