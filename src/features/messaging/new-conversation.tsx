@@ -79,9 +79,9 @@ export function NewConversation({ gigId, slug, to }: Props) {
     return <Empty title="This is you" hint="You cannot message yourself." action={back} />;
   }
 
-  async function start(message: string) {
+  async function start(message: string, clientMessageId: string) {
     const started = unwrap(
-      await api.POST("/v1/conversations", { body: { recipientHandle: person.handle, ...(gigId ? { gigId } : {}), message } }),
+      await api.POST("/v1/conversations", { body: { recipientHandle: person.handle, ...(gigId ? { gigId } : {}), message, clientMessageId } }),
     );
     refreshInbox(queryClient);
     router.replace(`/messages/${started.conversation.id}`);

@@ -4,12 +4,19 @@ import { Send } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { newClientId } from "./client-id";
 import { isNotAllowed, messagingError, NOT_ALLOWED_TEXT } from "./errors";
 import { MESSAGE_MAX } from "./types";
 
+/** From this many characters left the counter is read out. */
+const NEAR_LIMIT = 200;
+
 type Props = {
-  /** Sends the text. Throws when it did not go; the text then stays here with a Retry. Resolves null when a send was already running. */
-  onSend: (text: string) => Promise<unknown>;
+  /**
+   * Sends the text. Throws when it did not go; the text then stays here with a Retry. Resolves null when a send was already running.
+   * `clientMessageId` names this attempt: the same one on a retry, a new one once the text was edited or sent.
+   */
+  onSend: (text: string, clientMessageId: string) => Promise<unknown>;
   /** Disables writing for a reason the screen knows (someone you blocked). */
   disabledText?: string | null;
   label?: string;
@@ -30,11 +37,15 @@ export function Composer({ onSend, disabledText = null, label = "Message", autoF
   const busy = useRef(false);
   const id = useId();
   const counterId = `${id}-count`;
+  const attemptId = useRef<string | null>(null);
 
   const length = text.length;
   const over = length > MESSAGE_MAX;
   const empty = text.trim().length === 0;
   const off = state === "blocked" || disabledText !== null;
+  const left = MESSAGE_MAX - length;
+  // Screen readers hear the count only when it matters, not on every keystroke.
+  const announcement = left < 0 ? `${(-left).toLocaleString("en")} characters too many` : left <= NEAR_LIMIT ? `${left.toLocaleString("en")} characters left` : "";
   const reason = disabledText ?? (state === "blocked" ? NOT_ALLOWED_TEXT : null);
 
   async function submit() {
@@ -43,7 +54,9 @@ export function Composer({ onSend, disabledText = null, label = "Message", autoF
     setState("sending");
     setError(null);
     try {
-      await onSend(text);
+      attemptId.current ??= newClientId();
+      await onSend(text, attemptId.current);
+      attemptId.current = null;
       setText("");
       setState("idle");
     } catch (e) {
@@ -85,7 +98,8 @@ export function Composer({ onSend, disabledText = null, label = "Message", autoF
         className="min-h-14 resize-none"
         onChange={(e) => {
           setText(e.target.value);
-          if (state === "failed") setState("idle"); // edited: it is a new message now, not a retry
+          attemptId.current = null; // edited: it is a new message now, not a retry
+          if (state === "failed") setState("idle");
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -100,9 +114,11 @@ export function Composer({ onSend, disabledText = null, label = "Message", autoF
         </p>
       )}
       <div className="flex items-center justify-between gap-3">
-        <span id={counterId} className={over ? "text-sm font-medium text-error" : "text-sm text-muted-foreground"} aria-live="polite">
+        <span id={counterId} className={over ? "text-sm font-medium text-error" : "text-sm text-muted-foreground"}>
           {length.toLocaleString("en")} / {MESSAGE_MAX.toLocaleString("en")}
-          {over && <span className="sr-only"> characters: too long</span>}
+        </span>
+        <span data-testid="count-announcement" aria-live="polite" className="sr-only">
+          {announcement}
         </span>
         <Button type="submit" className="h-11 min-w-24" disabled={off || over || empty || state === "sending"}>
           <Send aria-hidden /> {state === "sending" ? "Sending" : state === "failed" ? "Retry" : action}

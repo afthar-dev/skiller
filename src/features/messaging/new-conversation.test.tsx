@@ -30,6 +30,7 @@ beforeEach(() => {
   });
 });
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const write = async (text: string) => {
   await userEvent.type(await screen.findByRole("textbox"), text);
   await userEvent.click(screen.getByRole("button", { name: "Send message" }));
@@ -43,7 +44,7 @@ describe("NewConversation", () => {
     expect(screen.getByRole("link", { name: "Logo design" })).toHaveAttribute("href", "/gigs/logo");
     expect(screen.getByRole("note")).toHaveTextContent("Payments happen outside Skiller.");
     await write("Hello, are you free?");
-    await waitFor(() => expect(post).toHaveBeenCalledWith("/v1/conversations", { body: { recipientHandle: "grace", gigId: "g1", message: "Hello, are you free?" } }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/v1/conversations", { body: { recipientHandle: "grace", gigId: "g1", message: "Hello, are you free?", clientMessageId: expect.stringMatching(UUID) } }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/messages/c7"));
   });
 
@@ -51,7 +52,7 @@ describe("NewConversation", () => {
     post.mockResolvedValue(ok({ conversation: conversation({ id: "c8" }), message: message("m1") }, 200));
     renderWithClient(<NewConversation to="grace" />);
     await write("Hi Grace");
-    await waitFor(() => expect(post).toHaveBeenCalledWith("/v1/conversations", { body: { recipientHandle: "grace", message: "Hi Grace" } }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/v1/conversations", { body: { recipientHandle: "grace", message: "Hi Grace", clientMessageId: expect.stringMatching(UUID) } }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/messages/c8"));
   });
 
@@ -70,6 +71,24 @@ describe("NewConversation", () => {
     await write("Hi");
     expect(await screen.findByRole("alert")).toHaveTextContent("You can message 20 new people a day.");
     expect(screen.getByRole("textbox")).toHaveValue("Hi");
+  });
+
+  it("a retry after a timeout reuses the clientMessageId, so the seller gets the opening message once; editing the text starts a new attempt", async () => {
+    post
+      .mockRejectedValueOnce(new TypeError("network timeout"))
+      .mockRejectedValueOnce(new TypeError("network timeout"))
+      .mockResolvedValueOnce(ok({ conversation: conversation({ id: "c9" }), message: message("m1") }, 200));
+    renderWithClient(<NewConversation gigId="g1" slug="logo" />);
+    await write("Hello");
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: /Retry/ }));
+    await screen.findByRole("alert");
+    await userEvent.type(screen.getByRole("textbox"), "!");
+    await userEvent.click(screen.getByRole("button", { name: /Send|Retry/ }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/messages/c9"));
+    const keys = post.mock.calls.map((c) => (c[1] as { body: { clientMessageId: string } }).body.clientMessageId);
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it("does not trust a gig id that does not match the gig page", async () => {

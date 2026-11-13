@@ -6,6 +6,7 @@ import { Composer } from "./composer";
 import { NOT_ALLOWED_TEXT } from "./errors";
 
 const apiFail = (status: number, code: string, message: string, details: unknown = null) => new ApiError({ status, code, message, details });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const box = () => screen.getByRole("textbox", { name: "Message" });
 
 describe("Composer", () => {
@@ -32,7 +33,7 @@ describe("Composer", () => {
     await userEvent.type(box(), "hello");
     await userEvent.click(screen.getByRole("button", { name: /Send/ }));
     await waitFor(() => expect(box()).toHaveValue(""));
-    expect(onSend).toHaveBeenCalledExactlyOnceWith("hello");
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("hello", expect.stringMatching(UUID));
   });
 
   it("keeps the text on failure and offers Retry, which sends the same text", async () => {
@@ -45,7 +46,47 @@ describe("Composer", () => {
     await userEvent.click(screen.getByRole("button", { name: /Retry/ }));
     await waitFor(() => expect(box()).toHaveValue(""));
     expect(onSend).toHaveBeenCalledTimes(2);
-    expect(onSend).toHaveBeenLastCalledWith("hello there");
+    expect(onSend).toHaveBeenLastCalledWith("hello there", expect.stringMatching(UUID));
+  });
+
+  it("keeps one clientMessageId per attempt: a retry reuses it, an edit or a new message gets a new one", async () => {
+    const onSend = vi
+      .fn()
+      .mockRejectedValueOnce(apiFail(500, "INTERNAL", "boom"))
+      .mockRejectedValueOnce(apiFail(500, "INTERNAL", "boom"))
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({});
+    render(<Composer onSend={onSend} />);
+    await userEvent.type(box(), "hello");
+    await userEvent.click(screen.getByRole("button", { name: /Send/ }));
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: /Retry/ }));
+    await screen.findByRole("alert");
+    await userEvent.type(box(), "!"); // edited: a new message
+    await userEvent.click(screen.getByRole("button", { name: /Send/ }));
+    await waitFor(() => expect(box()).toHaveValue(""));
+    await userEvent.type(box(), "hello!"); // sent anew after success
+    await userEvent.click(screen.getByRole("button", { name: /Send/ }));
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(4));
+    const keys = onSend.mock.calls.map((c) => c[1] as string);
+    expect(keys[0]).toBe(keys[1]);
+    expect(new Set(keys).size).toBe(3);
+  });
+
+  it("does not announce the counter on every keystroke: only near the limit, in a polite region", async () => {
+    render(<Composer onSend={vi.fn()} />);
+    const counter = screen.getByText("0 / 4,000");
+    expect(counter).not.toHaveAttribute("aria-live");
+    const announce = () => document.querySelector("[data-testid='count-announcement']")!;
+    await userEvent.click(box());
+    await userEvent.paste("hello");
+    expect(announce()).toHaveTextContent("");
+    expect(announce()).toHaveAttribute("aria-live", "polite");
+    await userEvent.clear(box());
+    await userEvent.paste("a".repeat(3850));
+    expect(announce()).toHaveTextContent("150 characters left");
+    await userEvent.type(box(), "bbbbbbbbbbbb".repeat(20));
+    expect(announce()).toHaveTextContent("90 characters too many");
   });
 
   it("shows the API's own words on a 429", async () => {

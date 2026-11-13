@@ -205,7 +205,7 @@ function ThreadView({ conversation }: { conversation: Conversation }) {
 
       <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 border-t border-border bg-background px-4 pt-3 pb-3 lg:bottom-0 lg:mx-0 lg:px-0">
         <Composer
-          onSend={(text) => thread.send(text)}
+          onSend={(text, clientMessageId) => thread.send(text, clientMessageId)}
           disabledText={blocked ? `You blocked @${counterpart?.handle}. Unblock in Settings to write to them again.` : null}
         />
       </div>
