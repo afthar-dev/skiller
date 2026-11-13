@@ -36,7 +36,7 @@ export const QUIZ = { question: "Capital of France?", right: "Paris", wrong: "Be
 const key = () => randomBytes(8).toString("hex");
 
 /** Search matches similar spellings too, so each course gets a word of its own, made of letters only. */
-const randomWord = () => `${String.fromCharCode(65 + (randomBytes(1)[0] % 26))}${Array.from(randomBytes(9), (b) => String.fromCharCode(97 + (b % 26))).join("")}`;
+export const randomWord = () => `${String.fromCharCode(65 + (randomBytes(1)[0] % 26))}${Array.from(randomBytes(9), (b) => String.fromCharCode(97 + (b % 26))).join("")}`;
 
 /** A real PNG (the media worker re-encodes it, so it has to be one): a solid 32 x 18 picture. */
 export function png(): Buffer {
@@ -65,7 +65,7 @@ async function ok(res: APIResponse, what: string): Promise<APIResponse> {
   return res;
 }
 
-async function uploadThumbnail(call: APIRequestContext): Promise<string> {
+export async function uploadThumbnail(call: APIRequestContext): Promise<string> {
   const bytes = png();
   const session = await (await ok(await call.post("/v1/media/uploads", { data: { purpose: "thumbnail", filename: "thumb.png", mime: "image/png", size: bytes.length } }), "thumbnail upload session")).json();
   const put = await fetch(session.partUrls[0], { method: "PUT", body: new Uint8Array(bytes), headers: session.putHeaders ?? { "Content-Type": "image/png" } });
