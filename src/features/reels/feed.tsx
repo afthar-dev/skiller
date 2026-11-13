@@ -183,7 +183,7 @@ export function ReelFeed({ kind, first: publicFirst }: { kind: FeedKind; first?:
           key={reel.id}
           reel={reel}
           index={i}
-          count={reels.length}
+          count={hasNextPage ? -1 : reels.length}
           mounted={Math.abs(i - active) <= KEEP_AROUND}
           preload={i === preloadIndex}
           unavailable={unavailable[i]}

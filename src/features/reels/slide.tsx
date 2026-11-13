@@ -21,6 +21,7 @@ export function avatarOf(creator: ReelCreator): string | null {
 type Props = {
   reel: Reel;
   index: number;
+  /** How many reels the feed has, or -1 while more pages can still load. */
   count: number;
   /** False for a slide far from the one on screen: it keeps its place in the list but holds no video. */
   mounted: boolean;
@@ -69,11 +70,13 @@ function CaptionBlock({ reel }: { reel: Reel }) {
 /** One screen of the feed: the video with the creator and caption over it, and the actions beside it (over it on a phone). */
 export function ReelSlide({ reel, index, count, mounted, preload, unavailable, onNext }: Props) {
   return (
-    <section
+    <article
       data-reel-index={index}
       data-reel-id={reel.id}
       aria-roledescription="reel"
-      aria-label={`Reel ${index + 1} of ${count}`}
+      aria-posinset={index + 1}
+      aria-setsize={count}
+      aria-label={count > 0 ? `Reel ${index + 1} of ${count}` : `Reel ${index + 1}`}
       className="relative flex h-full snap-start snap-always items-center justify-center md:gap-4"
     >
       {unavailable ? (
@@ -105,6 +108,6 @@ export function ReelSlide({ reel, index, count, mounted, preload, unavailable, o
           <SlideExtras reel={reel} />
         </>
       ) : null}
-    </section>
+    </article>
   );
 }

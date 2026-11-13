@@ -122,6 +122,26 @@ describe("ReelFeed paging", () => {
   });
 });
 
+describe("ReelFeed structure", () => {
+  it("is a feed of articles with a position, and a set size of -1 while more pages exist", async () => {
+    get.mockImplementation(async (_p: string, opts: { params: { query: { cursor?: string } } }) => (opts.params.query.cursor ? page(["c"], null) : page(["a", "b"], "next")));
+    renderFeed(<ReelFeed kind="forYou" />);
+    await waitFor(() => expect(slides()).toHaveLength(3));
+    const items = Array.from(slides());
+    items.forEach((el) => expect(el.tagName).toBe("ARTICLE"));
+    expect(items.map((el) => el.getAttribute("aria-posinset"))).toEqual(["1", "2", "3"]);
+    // Everything is loaded now: the size is known.
+    expect(items.map((el) => el.getAttribute("aria-setsize"))).toEqual(["3", "3", "3"]);
+  });
+
+  it("does not claim a size while more reels can still load", async () => {
+    get.mockResolvedValue(page(["a", "b"], "more"));
+    renderFeed(<ReelFeed kind="forYou" />);
+    await waitFor(() => expect(slides()).toHaveLength(2));
+    expect(Array.from(slides()).map((el) => el.getAttribute("aria-setsize"))).toEqual(["-1", "-1"]);
+  });
+});
+
 describe("ReelFeed players", () => {
   it("loads the next reel ahead of time and no other", async () => {
     get.mockResolvedValue(page(["a", "b", "c", "d"]));
