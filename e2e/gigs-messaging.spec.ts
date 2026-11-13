@@ -230,9 +230,9 @@ test("after the stream is cut the thread catches up without lost or doubled mess
   await sendAsSeller(live1);
   await expect(threadLog(page).getByText(live1, { exact: true })).toBeVisible({ timeout: 15_000 });
 
-  // Cut: the buyer's stream count goes over the per-user cap of 5, so the API ends the oldest, which is this page's. Its reconnects are refused.
+  // Cut: the buyer's stream count goes over the per-user cap of 5, so the API ends the oldest, which is this page's, with a `replaced` event.
+  // This tab then stays off (it does not fight the other streams for the slot) and the thread polls.
   blocked = true;
-  const failed = page.waitForEvent("requestfailed", { predicate: (r) => r.url().endsWith(STREAM), timeout: 30_000 });
   const extra: AbortController[] = [];
   try {
     for (let i = 0; i < 5; i++) {
@@ -241,7 +241,7 @@ test("after the stream is cut the thread catches up without lost or doubled mess
       const res = await fetch(`${urls.api}${STREAM}`, { headers: { authorization: `Bearer ${token()}`, accept: "text/event-stream", "x-forwarded-for": randomIp() }, signal: ac.signal });
       expect(res.status, "an extra stream opens").toBe(200);
     }
-    await failed; // the page noticed and tried again
+    await expect(page.getByText(/Live updates off/)).toBeVisible({ timeout: 30_000 }); // the page noticed
   } finally {
     extra.forEach((ac) => ac.abort());
   }
@@ -254,13 +254,13 @@ test("after the stream is cut the thread catches up without lost or doubled mess
   await expect(threadLog(page).getByText(down1, { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(threadLog(page).getByText(down2, { exact: true })).toBeVisible();
 
-  // The stream comes back; a new message is live again, and the catch-up that follows adds nothing twice.
+  // The tab does not reconnect on its own after `replaced`; later messages keep arriving by polling, and nothing is added twice.
   blocked = false;
-  await stream.liveAfter(opened);
-  const live2 = `Back live ${letters(6)}`;
+  const live2 = `Still arriving ${letters(6)}`;
   await sendAsSeller(live2);
   await expect(threadLog(page).getByText(live2, { exact: true })).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1_500);
+  expect(stream.count(), "an evicted tab does not reopen its stream").toBe(opened);
 
   const served = (await (await ok(await buyer.call.get(`/v1/conversations/${id}/messages?limit=50`), "messages")).json()).items as { id: string; body: string }[];
   expect(served).toHaveLength(5);
