@@ -136,7 +136,9 @@ describe("LinkCard", () => {
   it("shows a gig without a course beacon, and nothing for a reel with no link", async () => {
     const gig = { id: "g1", slug: "logo-design", title: "Logo design", startingPricePaise: "150000", cover: null };
     const { rerender, container } = render(<LinkCard reel={reel("r1", { gig })} />);
-    await userEvent.click(screen.getByRole("link", { name: /Logo design/ }));
+    const gigLink = screen.getByRole("link", { name: /Logo design/ });
+    expect(gigLink).toHaveAttribute("href", "/gigs/logo-design");
+    await userEvent.click(gigLink);
     expect(post).not.toHaveBeenCalled();
     expect(screen.getByText("From ₹1,500")).toBeInTheDocument();
     rerender(<LinkCard reel={reel("r1")} />);

@@ -4122,7 +4122,11 @@ export interface components {
             categoryId: string;
             tags: string[];
             coverAssetId: string | null;
+            /** @description Public URL of the cover (1024 px wide rendition); null when there is no cover or it is not ready. */
+            coverUrl: string | null;
             galleryAssetIds: string[];
+            /** @description Public URLs of the gallery pictures that are ready, in gallery order. */
+            galleryUrls: string[];
             /** @description Ordered BASIC, STANDARD, PREMIUM. */
             packages: components["schemas"]["GigPackage"][];
             faqs: components["schemas"]["GigFaq"][];
@@ -4139,9 +4143,12 @@ export interface components {
             categoryId: string;
             tags: string[];
             coverAssetId: string | null;
+            /** @description Public URL of the cover (1024 px wide rendition); null when there is no cover or it is not ready. */
+            coverUrl: string | null;
             /** @description Money: integer paise as a string. The lowest package price; null when the gig has no package. */
             startingPricePaise: string | null;
             sellerId: string;
+            seller: components["schemas"]["GigSeller"] | null;
             /** Format: date-time */
             publishedAt: string | null;
         };
@@ -15494,6 +15501,16 @@ export interface operations {
     Gigs_list: {
         parameters: {
             query?: {
+                /** @description Default relevance (newest without q). */
+                sort?: "relevance" | "newest" | "price_asc" | "price_desc";
+                /** @description Highest starting price, integer paise as a string. */
+                maxPrice?: string;
+                /** @description Lowest starting price, integer paise as a string. */
+                minPrice?: string;
+                /** @description A category slug. */
+                category?: string;
+                /** @description Search words, up to 100 characters. */
+                q?: string;
                 /** @description `nextCursor` from the previous page. */
                 cursor?: string;
                 /** @description Page size, 1-100 (default 20). */

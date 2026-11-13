@@ -46,8 +46,7 @@ export function LinkCard({ reel }: { reel: Reel }) {
     const { gig } = reel;
     const thumb = firstUrl(gig.cover);
     return (
-      // Gig pages arrive with a later phase; until then the card leads to the "arrives soon" page.
-      <Link href="/soon?feature=gigs" className={card}>
+      <Link href={`/gigs/${gig.slug}`} className={card}>
         {thumb ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={thumb} alt="" width={56} height={56} className="size-11 shrink-0 rounded-lg object-cover" />

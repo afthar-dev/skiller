@@ -45,6 +45,12 @@ export async function CatalogView({ query, basePath, categoryName }: { query: Ca
           >
             Reels
           </Link>
+          <Link
+            href={query.q ? `/gigs?q=${encodeURIComponent(query.q)}` : "/gigs"}
+            className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/60"
+          >
+            Gigs
+          </Link>
         </nav>
       )}
       {!fixedCategory && categories.length > 0 && (

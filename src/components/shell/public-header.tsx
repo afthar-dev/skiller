@@ -24,6 +24,9 @@ export function PublicHeader() {
           <Button asChild variant="ghost">
             <Link href="/courses">Courses</Link>
           </Button>
+          <Button asChild variant="ghost">
+            <Link href="/gigs">Gigs</Link>
+          </Button>
           <ThemeToggle />
           {signedIn ? (
             <Button asChild>

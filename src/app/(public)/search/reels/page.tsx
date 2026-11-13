@@ -21,6 +21,9 @@ export default async function SearchReelsPage({ searchParams }: Props) {
         <Link href={q ? `/search/reels?q=${encodeURIComponent(q)}` : "/search/reels"} aria-current="page" className={`${tabClass} border-foreground bg-foreground text-background`}>
           Reels
         </Link>
+        <Link href={q ? `/gigs?q=${encodeURIComponent(q)}` : "/gigs"} className={`${tabClass} border-border hover:bg-muted`}>
+          Gigs
+        </Link>
       </nav>
       <div className="mt-4">
         <ReelSearchBox key={q} q={q} />
