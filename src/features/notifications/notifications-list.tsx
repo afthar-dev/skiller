@@ -69,7 +69,7 @@ export function NotificationsList() {
       </div>
       {items.length === 0 ? (
         <div className="rounded-xl border border-border">
-          <Empty title="No notifications yet" hint="Likes, comments and updates about your reels and courses show up here." />
+          <Empty title="No notifications yet" hint="Messages, likes, comments and updates about your reels, courses and gigs show up here." />
         </div>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">

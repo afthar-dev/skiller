@@ -165,3 +165,26 @@ describe("NotificationsList", () => {
     expect(await screen.findByText("No notifications yet")).toBeInTheDocument();
   });
 });
+
+describe("links from message and gig notifications", () => {
+  it("a new-message notification opens its thread and is marked read on the way", async () => {
+    items = [note("n9", { type: "message.new", title: "New message from Grace", link: "/messages/c-42" })];
+    unread = 1;
+    setup(<NotificationsList />);
+    const link = await screen.findByRole("link", { name: "New message from Grace" });
+    expect(link).toHaveAttribute("href", "/messages/c-42");
+    await userEvent.click(link);
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/v1/notifications/{id}/read", { params: { path: { id: "n9" } } }));
+  });
+
+  it("a gig notification opens the gig in Studio, and one pointing outside the app is only text", async () => {
+    items = [
+      note("g1", { type: "moderation.hidden", title: "Your gig was hidden", link: "/studio/gigs/gig-7" }),
+      note("g2", { type: "promo", title: "Offsite", link: "https://example.com/x" }),
+    ];
+    setup(<NotificationsList />);
+    expect(await screen.findByRole("link", { name: "Your gig was hidden" })).toHaveAttribute("href", "/studio/gigs/gig-7");
+    expect(screen.queryByRole("link", { name: "Offsite" })).not.toBeInTheDocument();
+    expect(screen.getByText("Offsite")).toBeInTheDocument();
+  });
+});

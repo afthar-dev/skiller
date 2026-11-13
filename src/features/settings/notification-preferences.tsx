@@ -86,6 +86,7 @@ export function NotificationPreferences() {
   const prefs = usePreferences();
   const save = useSetPreference();
   const [message, setMessage] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
   if (prefs.isPending) return <Loading label="Loading your preferences" />;
   if (prefs.isError) {
@@ -96,7 +97,8 @@ export function NotificationPreferences() {
 
   function change(type: PreferenceType, patch: { inApp?: boolean; email?: boolean }) {
     setMessage(null);
-    save.mutate({ type, ...patch }, { onError: (e) => setMessage(friendlyMessage(e)) });
+    setSaved(false);
+    save.mutate({ type, ...patch }, { onSuccess: () => setSaved(true), onError: (e) => setMessage(friendlyMessage(e)) });
   }
 
   return (
@@ -106,6 +108,9 @@ export function NotificationPreferences() {
           {message}
         </p>
       )}
+      <p role="status" className="min-h-5 text-sm text-muted-foreground">
+        {saved && !message ? "Saved" : ""}
+      </p>
       <ul className="divide-y divide-border">
         {prefs.data.items.map((pref) => (
           <Row key={pref.type} pref={pref} onChange={(patch) => change(pref.type, patch)} />
