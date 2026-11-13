@@ -4065,6 +4065,129 @@ export interface components {
             id: string;
             reported: boolean;
         };
+        GigPackage: {
+            /** @enum {string} */
+            tier: "BASIC" | "STANDARD" | "PREMIUM";
+            name: string;
+            description: string;
+            pricePaise: components["schemas"]["Money"];
+            deliveryDays: number;
+            revisions: number;
+            features: string[];
+        };
+        GigFaq: {
+            question: string;
+            answer: string;
+        };
+        GigSeller: {
+            id: string;
+            handle: string;
+            displayName: string;
+            headline: string | null;
+            avatarAssetId: string | null;
+            avatarUrl: string | null;
+        };
+        Gig: {
+            id: string;
+            sellerId: string;
+            slug: string;
+            title: string;
+            description: string;
+            categoryId: string;
+            tags: string[];
+            /**
+             * @description The seller's view of a gig in any state; deleted gigs are never returned.
+             * @enum {string}
+             */
+            status: "DRAFT" | "ACTIVE" | "PAUSED" | "HIDDEN" | "REMOVED";
+            coverAssetId: string | null;
+            galleryAssetIds: string[];
+            /** @description Ordered BASIC, STANDARD, PREMIUM. */
+            packages: components["schemas"]["GigPackage"][];
+            faqs: components["schemas"]["GigFaq"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** @description Payments happen outside Skiller and are not protected. Show it as given next to the packages and on the inquiry screen. */
+            paymentNotice: string;
+        };
+        PublicGig: {
+            id: string;
+            slug: string;
+            title: string;
+            description: string;
+            categoryId: string;
+            tags: string[];
+            coverAssetId: string | null;
+            galleryAssetIds: string[];
+            /** @description Ordered BASIC, STANDARD, PREMIUM. */
+            packages: components["schemas"]["GigPackage"][];
+            faqs: components["schemas"]["GigFaq"][];
+            seller: components["schemas"]["GigSeller"] | null;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** @description Payments happen outside Skiller and are not protected. Show it as given next to the packages and on the inquiry screen. */
+            paymentNotice: string;
+        };
+        GigCard: {
+            id: string;
+            slug: string;
+            title: string;
+            categoryId: string;
+            tags: string[];
+            coverAssetId: string | null;
+            /** @description Money: integer paise as a string. The lowest package price; null when the gig has no package. */
+            startingPricePaise: string | null;
+            sellerId: string;
+            /** Format: date-time */
+            publishedAt: string | null;
+        };
+        Message: {
+            id: string;
+            conversationId: string;
+            senderId: string;
+            /** @description Plain text. Null while the message is hidden or removed: it keeps its place in the thread without its words, for both sides. */
+            body: string | null;
+            /** @enum {string} */
+            status: "VISIBLE" | "HIDDEN" | "REMOVED";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ConversationGig: {
+            id: string;
+            slug: string;
+            title: string;
+        };
+        Conversation: {
+            id: string;
+            gigId: string | null;
+            /** @description The gig the conversation is about while it is live and its seller may be seen by the viewer; otherwise null. */
+            gig: components["schemas"]["ConversationGig"] | null;
+            /** @description Set for gig conversations: Skiller does not take part in the deal. */
+            paymentNotice: string | null;
+            /** Format: date-time */
+            lastMessageAt: string;
+            unreadCount: number;
+            archived: boolean;
+            counterpart: components["schemas"]["GigSeller"] | null;
+            lastMessage: components["schemas"]["Message"] | null;
+        };
+        ConversationStarted: {
+            conversation: components["schemas"]["Conversation"];
+            message: components["schemas"]["Message"];
+        };
+        ConversationRead: {
+            conversationId: string;
+            /** @description Always 0 after this call. */
+            unreadCount: number;
+        };
+        MessageStreamEvent: {
+            conversationId: string;
+            message: components["schemas"]["Message"];
+        };
         ErrorResponse: {
             error: {
                 /**
@@ -14976,6 +15099,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Gig"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -15046,6 +15181,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The new draft. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gig"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -15086,6 +15230,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gig"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -15126,6 +15279,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -15195,6 +15355,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The gig after the edit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gig"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -15235,6 +15404,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The gig, live. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gig"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -15275,6 +15453,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The gig, paused. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gig"];
+                };
+            };
             /** @description Missing, invalid or expired access token. */
             401: {
                 headers: {
@@ -15318,11 +15505,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["GigCard"][];
+                        nextCursor: string | null;
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -15346,11 +15539,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PublicGig"];
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -15379,11 +15575,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["GigCard"][];
+                        nextCursor: string | null;
+                    };
+                };
             };
             /** @description Error response (see `error.code`). */
             default: {
@@ -15410,11 +15612,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Conversation"][];
+                        nextCursor: string | null;
+                    };
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -15454,11 +15662,23 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The conversation existed; the message was appended to it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationStarted"];
+                };
+            };
+            /** @description The conversation is new (200 when it existed) and holds the message just sent. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ConversationStarted"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -15489,11 +15709,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["UnreadCount"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -15524,11 +15747,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Server-sent events (`text/event-stream`). Read it with fetch and the `Authorization: Bearer` header; the browser EventSource cannot send it. Events: `message` (data: `MessageStreamEvent`, for both participants of a conversation, the sender's other devices too), `expired` (the access token ended) and `revoked` (the session was signed out or revoked); both end the stream with data `{}`, then reconnect with a fresh token. A comment line (`: ping`) is sent every 25 seconds to keep the stream alive. At most 5 streams per user: opening another closes the oldest. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/event-stream": string;
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -15566,11 +15792,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description A page of results */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Message"][];
+                        nextCursor: string | null;
+                    };
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -15609,11 +15841,14 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The message sent. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
@@ -15646,11 +15881,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Success */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ConversationRead"];
+                };
             };
             /** @description Missing, invalid or expired access token. */
             401: {
