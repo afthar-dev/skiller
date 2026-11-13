@@ -29,7 +29,7 @@ const beacon = vi.hoisted(() => ({ onPlay: vi.fn(), onPause: vi.fn() }));
 vi.mock("./use-view-beacon", () => ({ useViewBeacon: () => beacon }));
 
 import { Player } from "./player";
-import { setReelMuted } from "./use-reel-playback";
+import { getReelMuted, setReelMuted } from "./use-reel-playback";
 
 type Observer = { callback: IntersectionObserverCallback; target: Element | null };
 const observers: Observer[] = [];
@@ -208,6 +208,55 @@ describe("Player", () => {
     play.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
     expect(play).toHaveBeenCalled();
+  });
+
+  it("ignores an AbortError from play(): the member's unmute stays", async () => {
+    setReelMuted(false);
+    play.mockImplementationOnce(() => Promise.reject(new DOMException("interrupted by a call to pause()", "AbortError")));
+    render(<Player reel={reel} />);
+    see(0, 1);
+    await waitFor(() => expect(hls.instances).toHaveLength(1));
+    parsed();
+    await act(async () => undefined);
+    expect(getReelMuted()).toBe(false);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to muted and retries play() once when sound is refused", async () => {
+    setReelMuted(false);
+    play.mockImplementationOnce(() => Promise.reject(new DOMException("needs a gesture", "NotAllowedError")));
+    render(<Player reel={reel} />);
+    see(0, 1);
+    await waitFor(() => expect(hls.instances).toHaveLength(1));
+    parsed();
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+    expect(getReelMuted()).toBe(true);
+    expect(document.querySelector("video")!.muted).toBe(true);
+  });
+
+  it("does not flip the mute for other rejections", async () => {
+    setReelMuted(false);
+    play.mockImplementationOnce(() => Promise.reject(new DOMException("nope", "NotSupportedError")));
+    render(<Player reel={reel} />);
+    see(0, 1);
+    await waitFor(() => expect(hls.instances).toHaveLength(1));
+    parsed();
+    await act(async () => undefined);
+    expect(getReelMuted()).toBe(false);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a refused play() only once", async () => {
+    setReelMuted(false);
+    play.mockImplementationOnce(() => Promise.reject(new DOMException("no", "NotAllowedError")));
+    play.mockImplementationOnce(() => Promise.reject(new DOMException("no", "NotAllowedError")));
+    render(<Player reel={reel} />);
+    see(0, 1);
+    await waitFor(() => expect(hls.instances).toHaveLength(1));
+    parsed();
+    await act(async () => undefined);
+    await act(async () => undefined);
+    expect(play).toHaveBeenCalledTimes(2);
   });
 
   it("shows a message and no video source for a reel that is not ready", () => {

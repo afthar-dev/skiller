@@ -111,10 +111,18 @@ export function useReelPlayback(hlsUrl: string | null, preload = false) {
       video.pause();
       return;
     }
-    // A browser may refuse sound without a gesture: fall back to muted rather than not playing.
-    void Promise.resolve(video.play()).catch(() => {
+    let cancelled = false;
+    // An AbortError only means a pause() or a new load got in the way: nothing to do. A NotAllowedError is the browser refusing sound
+    // without a gesture: fall back to muted and try once more. Any other rejection leaves the session's mute choice alone.
+    void Promise.resolve(video.play()).catch((error: unknown) => {
+      if ((error as { name?: string } | null)?.name !== "NotAllowedError" || cancelled) return;
+      video.muted = true;
       setReelMuted(true);
+      void Promise.resolve(video.play()).catch(() => undefined);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [intended, ready]);
 
   useEffect(() => {
