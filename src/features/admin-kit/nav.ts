@@ -1,4 +1,4 @@
-import { Activity, Banknote, BarChart3, CreditCard, EyeOff, Flag, Gauge, Landmark, Layers, ListChecks, Percent, ReceiptText, RotateCcw, ScrollText, Settings, ShieldCheck, Tags, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, Banknote, BarChart3, CreditCard, EyeOff, Flag, Gauge, Landmark, Layers, ListChecks, Mail, Percent, ReceiptText, RotateCcw, ScrollText, Settings, ShieldCheck, Tags, Users, Wallet, type LucideIcon } from "lucide-react";
 
 export type AdminNavItem = {
   label: string;
@@ -45,7 +45,10 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   },
   {
     label: "Growth",
-    items: [{ label: "Analytics", href: "/admin/analytics", icon: BarChart3, permissions: ["analytics.view"] }],
+    items: [
+      { label: "Campaigns", href: "/admin/campaigns", icon: Mail, permissions: ["campaign.manage"] },
+      { label: "Analytics", href: "/admin/analytics", icon: BarChart3, permissions: ["analytics.view"] },
+    ],
   },
   {
     label: "System",
