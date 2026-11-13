@@ -13422,7 +13422,7 @@ export interface operations {
                             title: string;
                             /** @enum {string} */
                             status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
-                            /** @description A moderator hid the course from the catalog. A reviewer offers Unflag for it and Flag for one that is not. */
+                            /** @description A moderator hid the course from the catalog. Only the author, a course.manage_any holder and a reviewer see the real value (a reviewer offers Unflag for it and Flag for one that is not); an enrolled learner always gets false. */
                             flagged: boolean;
                             progressPct: number;
                             /** Format: date-time */
