@@ -13414,6 +13414,8 @@ export interface operations {
                             title: string;
                             /** @enum {string} */
                             status: "DRAFT" | "IN_REVIEW" | "PUBLISHED" | "ARCHIVED";
+                            /** @description A moderator hid the course from the catalog. A reviewer offers Unflag for it and Flag for one that is not. */
+                            flagged: boolean;
                             progressPct: number;
                             /** Format: date-time */
                             completedAt: string | null;

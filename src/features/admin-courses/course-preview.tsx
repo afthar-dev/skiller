@@ -47,6 +47,8 @@ export function CoursePreview({ slug, queued, lessonId, onLesson, onClose, onDec
   const current = lessons.find((l) => l.id === lessonId) ?? null;
   const inReview = course.status === "IN_REVIEW";
   const published = course.status === "PUBLISHED";
+  // The API says whether a moderator hid the course, so only the action that can work is offered.
+  const flagged = course.flagged;
 
   const run = (action: CourseAction, message: string, leavesQueue: boolean) => async (reason: string | undefined) => {
     await act.mutateAsync({ id: course.id, action, ...(reason ? { reason } : {}) });
@@ -60,6 +62,7 @@ export function CoursePreview({ slug, queued, lessonId, onLesson, onClose, onDec
           <h2 className="font-display text-xl font-bold break-words">{course.title}</h2>
           <div className="flex items-center gap-2">
             <StatusChip status={course.status} />
+            {flagged && <StatusChip status="FLAGGED" label="Flagged" />}
             <span className="text-xs text-muted-foreground">/{course.slug}</span>
           </div>
         </div>
@@ -73,15 +76,15 @@ export function CoursePreview({ slug, queued, lessonId, onLesson, onClose, onDec
                 </Button>
               </>
             )}
-            {published && (
-              <>
-                <Button variant="destructive" onClick={() => setPending("flag")}>
-                  Flag
-                </Button>
-                <Button variant="outline" onClick={() => setPending("unflag")}>
-                  Unflag
-                </Button>
-              </>
+            {published && !flagged && (
+              <Button variant="destructive" onClick={() => setPending("flag")}>
+                Flag
+              </Button>
+            )}
+            {flagged && (
+              <Button variant="outline" onClick={() => setPending("unflag")}>
+                Unflag
+              </Button>
             )}
           </PermissionGate>
           <Button variant="ghost" onClick={onClose}>
@@ -89,7 +92,8 @@ export function CoursePreview({ slug, queued, lessonId, onLesson, onClose, onDec
           </Button>
         </div>
       </header>
-      {published && <p className="text-sm text-muted-foreground">Flag takes the course off the catalog (learners who own it keep access). Unflag puts a flagged course back.</p>}
+      {published && !flagged && <p className="text-sm text-muted-foreground">Flag takes the course off the catalog (learners who own it keep access).</p>}
+      {flagged && <p className="text-sm text-muted-foreground">This course is flagged and off the catalog (learners who own it keep access). Unflag puts it back.</p>}
 
       {queued && (
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -167,7 +171,7 @@ export function CoursePreview({ slug, queued, lessonId, onLesson, onClose, onDec
           open
           onOpenChange={(o) => !o && setPending(null)}
           title="Put this course back on the catalog?"
-          description="Only a flagged course can be put back; the API refuses otherwise."
+          description="It goes back on the catalog."
           confirmLabel="Unflag"
           reason={{ label: "Reason", required: true, maxLength: 1000 }}
           onConfirm={run("unflag", "Course is back on the catalog.", false)}

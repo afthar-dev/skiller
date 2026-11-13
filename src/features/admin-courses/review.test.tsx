@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/features/learn", async () => {
   const { api: client, unwrap } = await import("@/lib/api");
   return {
-    useLearnCourse: (slug: string) => useQuery({ queryKey: ["learn", slug], queryFn: async () => unwrap(await client.GET("/v1/learn/courses/{slug}", { params: { path: { slug } } })) }),
+    useLearnCourse: (slug: string) => useQuery({ queryKey: ["me", "learning", "course", slug], queryFn: async () => unwrap(await client.GET("/v1/learn/courses/{slug}", { params: { path: { slug } } })) }),
     LessonView: ({ lessonId, preview }: { lessonId: string; preview?: boolean }) => <div data-testid="lesson" data-preview={String(Boolean(preview))}>{lessonId}</div>,
   };
 });
@@ -33,8 +33,8 @@ const course = (over: Record<string, unknown> = {}) => ({
   level: "ALL", language: "en", tags: ["motion"], pricePaise: "49900", thumbnailAssetId: null, promoVideoAssetId: null, status: "IN_REVIEW", flaggedAt: null, flagReason: null,
   submittedAt: "2026-11-01T10:00:00.000Z", rejectionReason: null, publishedAt: null, createdById: "u1", createdAt: "x", updatedAt: "x", ratingAvg: null, ratingCount: 0, enrolmentCount: 0, ...over,
 });
-const learn = (status = "IN_REVIEW", id = "c1", slug = "intro") => ({
-  course: { id, slug, title: "Intro to Motion", status, progressPct: 0, completedAt: null, thumbnailUrl: null },
+const learn = (status = "IN_REVIEW", id = "c1", slug = "intro", flagged = false) => ({
+  course: { id, slug, title: "Intro to Motion", status, flagged, progressPct: 0, completedAt: null, thumbnailUrl: null },
   access: "REVIEW",
   sections: [{ id: "s1", title: "Basics", position: 0, lessons: [{ id: "l1", title: "Welcome", type: "VIDEO", position: 0, durationSec: 60, isFreePreview: false, isRequired: true, completed: false, positionSec: 0 }] }],
 });
@@ -121,23 +121,25 @@ describe("course review queue", () => {
     expect(screen.getByRole("button", { name: "Open Intro to Motion", hidden: true })).toBeInTheDocument();
   });
 
-  it("flags and unflags a published course looked up by its address, each with a reason", async () => {
+  it("flags and unflags a published course looked up by its address, each with a reason, offering only the one the API's state allows", async () => {
     url = "/admin/courses/review?course=live";
     learnBody = learn("PUBLISHED", "c9", "live");
     routes({
-      "POST /v1/admin/courses/{id}/flag": () => ok(course({ id: "c9", status: "PUBLISHED", flaggedAt: "x" })),
-      "POST /v1/admin/courses/{id}/unflag": () => ok(course({ id: "c9", status: "PUBLISHED" })),
+      "POST /v1/admin/courses/{id}/flag": () => ((learnBody = learn("PUBLISHED", "c9", "live", true)), ok(course({ id: "c9", status: "PUBLISHED", flaggedAt: "x" }))),
+      "POST /v1/admin/courses/{id}/unflag": () => ((learnBody = learn("PUBLISHED", "c9", "live", false)), ok(course({ id: "c9", status: "PUBLISHED" }))),
     });
     renderWithClient(<ReviewQueue />);
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: "Flag" }));
+    expect(screen.queryByRole("button", { name: "Unflag" })).not.toBeInTheDocument();
     let dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByRole("button", { name: "Flag" })).toBeDisabled();
     await userEvent.type(dialog.getByLabelText("Reason"), "Copied material");
     await userEvent.click(dialog.getByRole("button", { name: "Flag" }));
     await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/v1/admin/courses/{id}/flag", { params: { path: { id: "c9" } }, body: { reason: "Copied material" } }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await userEvent.click(screen.getByRole("button", { name: "Unflag" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Unflag" }));
+    expect(screen.queryByRole("button", { name: "Flag" })).not.toBeInTheDocument();
     dialog = within(screen.getByRole("dialog"));
     await userEvent.type(dialog.getByLabelText("Reason"), "Resolved");
     await userEvent.click(dialog.getByRole("button", { name: "Unflag" }));
