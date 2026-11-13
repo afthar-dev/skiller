@@ -26,6 +26,10 @@ describe("getReel", () => {
     expect(await getReel("h-1")).toBeNull();
   });
 
+  it("rethrows a server failure so the page shows an error, not a 404", async () => {
+    publicFetch.mockRejectedValueOnce(apiError(503));
+    await expect(getReel("r-5xx")).rejects.toMatchObject({ status: 503 });
+  });
 });
 
 describe("getHashtag", () => {

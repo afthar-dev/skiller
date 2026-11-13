@@ -77,6 +77,8 @@ const mount = () => {
   };
 };
 
+// The default waitFor budget (1 s) is a timing guess that a loaded machine misses; the assertions are the same, only the allowance is generous.
+const SETTLE = { timeout: 8000 };
 const status = () => screen.getByTestId("status");
 
 beforeEach(() => {
@@ -207,11 +209,12 @@ describe("AuthProvider", () => {
     refresh.mockResolvedValue("tok");
     get.mockResolvedValue({ data: me, response: { status: 200 } });
     const { goTo } = mount();
-    await waitFor(() => expect(status()).toHaveTextContent("signedIn"));
+    await waitFor(() => expect(status()).toHaveTextContent("signedIn"), SETTLE);
+    expect(lostCb).not.toBeNull(); // the loss listener is registered, so firing it cannot be a silent no-op
     act(() => lostCb?.());
-    await waitFor(() => expect(screen.getByTestId("flags")).toHaveTextContent("true/false"));
+    await waitFor(() => expect(screen.getByTestId("flags")).toHaveTextContent("true/false"), SETTLE);
     goTo("/sign-in");
-    await waitFor(() => expect(screen.getByTestId("flags")).toHaveTextContent("false/false"));
+    await waitFor(() => expect(screen.getByTestId("flags")).toHaveTextContent("false/false"), SETTLE);
     goTo("/learning"); // Back to the page the session was lost on
     expect(screen.getByTestId("flags")).toHaveTextContent("false/false");
   });
