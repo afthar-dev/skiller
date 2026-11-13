@@ -16,9 +16,10 @@ const letters = (n: number) => Array.from(randomBytes(n), (b) => String.fromChar
 
 type Poster = { creator: ApiMember; caption: string; tag: string; reelId: string; courseTitle: string };
 
-/** Posts a reel in the Studio the way a creator does: upload the generated video, caption, link a course, Post. Returns the new reel's id. */
+/** Starts on the new reel page (sign in with it as `next`). Posts a reel in the Studio the way a creator does: upload the generated video, caption, link a course, Post. Returns the new reel's id. */
 async function postInStudio(page: Page, caption: string, courseTitle?: string): Promise<string> {
-  await page.goto("/studio/reels/new");
+  // Signed in with next=/studio/reels/new: wait for it to land (a second navigation while the session is being restored loses the new cookie).
+  await expect(page).toHaveURL(/[/]studio[/]reels[/]new/);
   await page.getByLabel("Video").setInputFiles(reelVideo());
   await expect(page.getByRole("status").filter({ hasText: /Video (uploaded|ready)/ })).toBeVisible({ timeout: 90_000 });
   await page.getByLabel("Caption").fill(caption);
@@ -35,18 +36,23 @@ async function expectPublishedInStudio(page: Page, caption: string) {
   await expect(row.getByText("Published", { exact: true })).toBeVisible({ timeout: 150_000 });
 }
 
-/** Opens the For you feed and brings the reel to the screen: pages in more reels by key until the reel is in the list, then scrolls to it. */
+/**
+ * Opens the For you feed and swipes down (the Down key, one reel at a time, which is what pages in more) until the reel is in the list,
+ * then brings it to the screen. Other tests' reels share the feed, so there can be several before it.
+ */
 async function bringToScreen(page: Page, reelId: string): Promise<Locator> {
   await page.goto("/reels");
   const slide = page.locator(`section[data-reel-id="${reelId}"]`);
-  const feed = page.getByRole("feed");
-  await expect(feed).toBeVisible();
-  for (let i = 0; i < 40 && (await slide.count()) === 0; i++) {
-    await feed.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-    await page.waitForTimeout(400);
+  await expect(page.getByRole("feed")).toBeVisible();
+  await expect(page.locator("section[data-reel-id]").first()).toBeVisible();
+  for (let i = 0; i < 80 && (await slide.count()) === 0; i++) {
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(250);
   }
   await expect(slide, "the reel is in the For you feed").toHaveCount(1);
   await slide.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  // After all that swiping exactly the reel on screen may be playing: the ones passed are paused and released.
+  await expect.poll(() => page.evaluate(() => Array.from(document.querySelectorAll("video")).filter((v) => !v.paused).length), { message: "at most one video plays" }).toBeLessThanOrEqual(1);
   return slide;
 }
 
