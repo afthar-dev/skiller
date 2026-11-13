@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, type InfiniteData } from "@tanstack/react-query";
+import { useSession } from "@/features/auth";
 import { api, unwrap } from "@/lib/api";
 import type { Reel, ReelPage } from "./types";
 
@@ -14,7 +15,7 @@ export const reelKeys = {
   byHandle: (handle: string) => ["reels", "profile", handle.toLowerCase()] as const,
   saved: ["reels", "saved"] as const,
   search: (q: string) => ["reels", "search", q] as const,
-  hashtag: (tag: string, sort: HashtagSort) => ["reels", "hashtag", tag, sort] as const,
+  hashtag: (tag: string, sort: HashtagSort, viewer: "public" | "member" = "public") => ["reels", "hashtag", tag, sort, viewer] as const,
 };
 
 const withCursor = (cursor: string | undefined) => ({ limit: REEL_PAGE_SIZE, ...(cursor ? { cursor } : {}) });
@@ -59,13 +60,17 @@ export function useReelSearch(q: string) {
   return useReelPages(reelKeys.search(text), async (cursor) => unwrap(await api.GET("/v1/reels/search", { params: { query: { q: text, ...withCursor(cursor) } } })) as ReelPage, text.length > 0);
 }
 
-/** A hashtag's reels: the server-rendered first page is the starting point, later pages come from the browser. */
+/**
+ * A hashtag's reels. The server-rendered first page is the public copy: it knows nothing of who is looking, so it still holds reels of
+ * creators this member blocked or muted. It is the starting point for visitors only; a signed-in member's list is fetched for them.
+ */
 export function useHashtagReels(tag: string, sort: HashtagSort, initial: ReelPage) {
+  const member = useSession().status === "signedIn";
   return useReelPages(
-    reelKeys.hashtag(tag, sort),
+    reelKeys.hashtag(tag, sort, member ? "member" : "public"),
     async (cursor) => unwrap(await api.GET("/v1/hashtags/{tag}/reels", { params: { path: { tag }, query: { sort, ...withCursor(cursor) } } })) as ReelPage,
     true,
-    initial,
+    member ? undefined : initial,
   );
 }
 
