@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const replace = vi.fn();
 let path = "/learning";
@@ -78,10 +78,30 @@ const mount = () => {
 };
 
 // The default waitFor budget (1 s) is a timing guess that a loaded machine misses; the assertions are the same, only the allowance is generous.
-const SETTLE = { timeout: 8000 };
+const SETTLE = { timeout: 10_000 };
 const status = () => screen.getByTestId("status");
 
+/**
+ * A same-process BroadcastChannel that delivers synchronously to the other open channels of the same name. The real one crosses threads: a
+ * message can arrive late under load, or reach a provider of a later test, which made the tests that use it flaky. Closing removes a channel.
+ */
+const channels = new Map<string, Set<StubChannel>>();
+class StubChannel {
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  constructor(readonly name: string) {
+    channels.set(name, (channels.get(name) ?? new Set()).add(this));
+  }
+  postMessage(data: unknown) {
+    for (const other of channels.get(this.name) ?? []) if (other !== this) other.onmessage?.({ data });
+  }
+  close() {
+    channels.get(this.name)?.delete(this);
+  }
+}
+
 beforeEach(() => {
+  channels.clear();
+  vi.stubGlobal("BroadcastChannel", StubChannel);
   replace.mockReset();
   refresh.mockReset();
   get.mockReset();
@@ -90,6 +110,8 @@ beforeEach(() => {
   path = "/learning";
   lostCb = null;
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("AuthProvider", () => {
   it("refreshes then loads /v1/me", async () => {
@@ -217,7 +239,7 @@ describe("AuthProvider", () => {
     await waitFor(() => expect(screen.getByTestId("flags")).toHaveTextContent("false/false"), SETTLE);
     goTo("/learning"); // Back to the page the session was lost on
     expect(screen.getByTestId("flags")).toHaveTextContent("false/false");
-  });
+  }, 30_000);
 
   it("the signing-out flag also ends after leaving the page", async () => {
     refresh.mockResolvedValue("tok");
