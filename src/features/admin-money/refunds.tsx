@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { AdminPage, ConfirmDialog, DataTable, PermissionGate, StatusChip, formatDateTime, oneOf, useUrlFilters, type Column } from "@/features/admin-kit";
+import { AdminPage, ConfirmDialog, DataTable, PermissionGate, StatusChip, formatDateTime, oneOf, useUrlFilters, type Column , FilterBar } from "@/features/admin-kit";
 import { formatPaise } from "@/lib/money/format";
-import { FilterBar } from "./filter-bar";
 import { REFUND_STATUSES, useDecideRefund, useRefunds, type Refund } from "./queries";
 
 type Pending = { refund: Refund; decision: "approve" | "reject" };

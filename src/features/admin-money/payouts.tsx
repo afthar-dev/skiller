@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
-import { AdminError, AdminPage, ConfirmDialog, DataTable, PermissionGate, StatusChip, filterControl, formatDateTime, oneOf, prettyJson, useUrlFilters, type Column } from "@/features/admin-kit";
+import { AdminError, AdminPage, ConfirmDialog, DataTable, PermissionGate, StatusChip, filterControl, formatDateTime, oneOf, prettyJson, useUrlFilters, type Column , FilterBar } from "@/features/admin-kit";
 import { formatPaise } from "@/lib/money/format";
-import { FilterBar } from "./filter-bar";
 import { PAYOUT_STATUSES, useDecidePayout, usePayout, usePayouts, type Payout } from "./queries";
 
 type Action = "approve" | "reject" | "resolve";

@@ -4,9 +4,8 @@ import { useState } from "react";
 import { Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AdminError, AdminPage, ConfirmDialog, DataTable, PermissionGate, StatusChip, formatDateTime, prettyJson, useUrlFilters, type Column } from "@/features/admin-kit";
+import { AdminError, AdminPage, ConfirmDialog, DataTable, PermissionGate, StatusChip, formatDateTime, prettyJson, useUrlFilters, type Column , FilterBar } from "@/features/admin-kit";
 import { formatPaise } from "@/lib/money/format";
-import { FilterBar } from "./filter-bar";
 import { useFinanceSummary, useReconciliation, useRunReconciliation, type FinanceSummary, type ReconciliationRun } from "./queries";
 
 const tile = "flex flex-col gap-1 rounded-xl border border-border p-4";

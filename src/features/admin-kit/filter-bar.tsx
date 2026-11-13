@@ -2,7 +2,9 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { filterControl, humanize, type UrlFilters } from "@/features/admin-kit";
+import { filterControl } from "./admin-page";
+import { humanize } from "./status-chip";
+import type { UrlFilters } from "./use-url-filters";
 
 export type FilterField =
   | { name: string; label: string; kind: "text" }

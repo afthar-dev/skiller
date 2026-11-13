@@ -4,10 +4,9 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { AdminPage, ConfirmDialog, DataTable, PermissionGate, StatusChip, adminMessage, filterControl, formatDateTime, oneOf, useUrlFilters, type Column } from "@/features/admin-kit";
+import { AdminPage, ConfirmDialog, DataTable, PermissionGate, StatusChip, adminMessage, filterControl, formatDateTime, oneOf, useUrlFilters, type Column , FilterBar } from "@/features/admin-kit";
 import { fieldErrors } from "@/lib/api";
 import { bpsToPercent, formatPaise } from "@/lib/money/format";
-import { FilterBar } from "./filter-bar";
 import { useCoupons, useCreateCoupon, useDeleteCoupon, useUpdateCoupon, type Coupon, type CouponInput } from "./queries";
 
 const valueText = (c: Coupon) => (c.kind === "PERCENT" ? `${bpsToPercent(c.value)}% off` : `${formatPaise(c.value)} off`);

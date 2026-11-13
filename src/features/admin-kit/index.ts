@@ -15,3 +15,5 @@ export { usePermissions } from "./use-permissions";
 export type { Permissions } from "./use-permissions";
 export { oneOf, useUrlFilters } from "./use-url-filters";
 export type { UrlFilters } from "./use-url-filters";
+export { FilterBar } from "./filter-bar";
+export type { FilterField } from "./filter-bar";

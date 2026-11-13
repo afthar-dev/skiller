@@ -1,8 +1,7 @@
 "use client";
 
-import { AdminPage, DataTable, StatusChip, formatDateTime, oneOf, useUrlFilters, type Column } from "@/features/admin-kit";
+import { AdminPage, DataTable, StatusChip, formatDateTime, oneOf, useUrlFilters, type Column , FilterBar } from "@/features/admin-kit";
 import { bpsToPercent, formatPaise } from "@/lib/money/format";
-import { FilterBar } from "./filter-bar";
 import { ORDER_STATUSES, SUBSCRIPTION_STATUSES, useOrders, useSubscriptions, type AdminOrder, type Subscription } from "./queries";
 
 const ORDER_COLUMNS: Column<AdminOrder>[] = [
