@@ -15,16 +15,22 @@ export const reelKeys = {
   byHandle: (handle: string) => ["reels", "profile", handle.toLowerCase()] as const,
   saved: ["reels", "saved"] as const,
   search: (q: string) => ["reels", "search", q] as const,
-  hashtag: (tag: string, sort: HashtagSort, viewer: "public" | "member" = "public") => ["reels", "hashtag", tag, sort, viewer] as const,
+  hashtag: (tag: string, sort: HashtagSort) => ["reels", "hashtag", tag, sort] as const,
 };
 
 const withCursor = (cursor: string | undefined) => ({ limit: REEL_PAGE_SIZE, ...(cursor ? { cursor } : {}) });
 
-/** The signed cursor from the API is passed back unchanged; a page is never fetched again with an old cursor. */
+/**
+ * The signed cursor from the API is passed back unchanged; a page is never fetched again with an old cursor.
+ * Every list here is the viewer's own: the API leaves out the creators a member blocked or muted, but only when it knows who is asking. So nothing
+ * is requested while the session is being restored (it would go out as a visitor's, with those creators in it), and the key says whether the list
+ * was fetched for a member or for the public, so one never stands in for the other when the session changes.
+ */
 function useReelPages(key: readonly unknown[], load: (cursor: string | undefined) => Promise<ReelPage>, enabled = true, initial?: ReelPage) {
+  const status = useSession().status;
   return useInfiniteQuery({
-    queryKey: key,
-    enabled,
+    queryKey: [...key, status === "signedIn" ? "member" : "public"],
+    enabled: enabled && status !== "loading",
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => load(pageParam),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -67,7 +73,7 @@ export function useReelSearch(q: string) {
 export function useHashtagReels(tag: string, sort: HashtagSort, initial: ReelPage) {
   const member = useSession().status === "signedIn";
   return useReelPages(
-    reelKeys.hashtag(tag, sort, member ? "member" : "public"),
+    reelKeys.hashtag(tag, sort),
     async (cursor) => unwrap(await api.GET("/v1/hashtags/{tag}/reels", { params: { path: { tag }, query: { sort, ...withCursor(cursor) } } })) as ReelPage,
     true,
     member ? undefined : initial,

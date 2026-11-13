@@ -10,6 +10,8 @@ vi.mock("@/lib/api", async () => {
   return { ...actual, api: { GET: (...a: unknown[]) => get(...a) } };
 });
 
+vi.mock("@/features/auth", () => ({ useSession: () => ({ status: "signedIn" }) }));
+
 import { hideCreator, resetAvailability } from "./availability";
 import { ProfileReels, ReelSearchResults, SavedReels } from "./grid";
 

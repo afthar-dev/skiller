@@ -52,7 +52,8 @@ function useViewerCopy(first: Reel | undefined, signedIn: boolean): Reel | undef
 export function ReelFeed({ kind, first: publicFirst }: { kind: FeedKind; first?: Reel }) {
   const { status } = useSession();
   const signedOut = kind === "following" && status === "signedOut";
-  const waiting = kind === "following" && status === "loading";
+  // Until the session is known the request would go out as a visitor's: the public ranking, with the creators this member blocked in it.
+  const waiting = status === "loading";
   const feed = useReelFeed(kind, !signedOut && !waiting);
   const first = useViewerCopy(publicFirst, status === "signedIn");
   const availability = useAvailability();

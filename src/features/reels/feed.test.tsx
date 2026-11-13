@@ -171,6 +171,24 @@ describe("ReelFeed unavailable reels", () => {
 });
 
 describe("ReelFeed Following", () => {
+  it("does not ask for For you while the session is being restored, so a member never gets the public ranking (it still holds creators they blocked)", async () => {
+    session.status = "loading";
+    get.mockResolvedValue(page(["a"]));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = () => (
+      <QueryClientProvider client={client}>
+        <ReelFeed kind="forYou" />
+      </QueryClientProvider>
+    );
+    const view = render(ui());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(get).not.toHaveBeenCalled();
+    session.status = "signedIn";
+    view.rerender(ui());
+    await waitFor(() => expect(slides()).toHaveLength(1));
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
   it("asks a signed-out visitor to sign in and calls nothing", () => {
     session.status = "signedOut";
     renderFeed(<ReelFeed kind="following" />);

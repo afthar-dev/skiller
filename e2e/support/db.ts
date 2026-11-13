@@ -77,3 +77,41 @@ export function queueState(): string {
     return `queue state unavailable: ${(e as Error).message}`;
   }
 }
+
+const FLUSH_VIEWS_SCRIPT = `
+const { Queue } = require(require.resolve("bullmq", { paths: [process.cwd()] }));
+const IORedis = require(require.resolve("ioredis", { paths: [process.cwd()] }));
+const connection = new IORedis(process.env.REDIS_URL, { maxRetriesPerRequest: null });
+const queue = new Queue("maintenance", { connection });
+queue.add("reels.views.flush", {}, { removeOnComplete: true, removeOnFail: true }).then(() => queue.close()).then(() => connection.quit()).catch((e) => { console.error(e); process.exit(1); });
+`;
+
+/** Asks the worker to move reel view counts from Redis to Postgres now (the same job it runs every minute). */
+export function flushReelViews(): void {
+  const dir = resolve(root, "test-results/stack");
+  mkdirSync(dir, { recursive: true });
+  const file = resolve(dir, "flush-views.cjs");
+  writeFileSync(file, FLUSH_VIEWS_SCRIPT);
+  execFileSync("node", [file], { cwd: backendDir, env: { ...process.env, REDIS_URL: `redis://localhost:${ports.redis}` }, stdio: "inherit", shell: isWindows });
+}
+
+/**
+ * Fills a creator's posting day with `count` published reels (video rows included) so the next reel they post meets the daily limit.
+ * `daysAgo` moves them to an earlier day: that is how the day "passes".
+ */
+export function fillReelDay(userId: string, count: number): void {
+  if (!/^[0-9a-f-]{36}$/.test(userId)) throw new Error(`Not a user id: ${userId}`);
+  for (let i = 0; i < count; i++) {
+    sql(`WITH m AS (
+      INSERT INTO media_assets (id, "ownerId", purpose, bucket, status, "objectKey", mime, "declaredSize", "durationSec", "posterKey", "attachedAt", "updatedAt")
+      VALUES (gen_random_uuid(), '${userId}', 'REEL', 'PUBLIC', 'READY', 'e2e/filler-' || gen_random_uuid(), 'video/mp4', 10, 5, 'e2e/filler.jpg', now(), now()) RETURNING id)
+      INSERT INTO reels (id, "creatorId", "mediaAssetId", caption, hashtags, status, "publishedAt", "updatedAt")
+      SELECT gen_random_uuid(), '${userId}', id, 'e2e filler', '{}', 'PUBLISHED', now(), now() FROM m`);
+  }
+}
+
+/** The posting day of this creator's reels passes: every reel they published goes back two days. */
+export function endReelDay(userId: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(userId)) throw new Error(`Not a user id: ${userId}`);
+  sql(`UPDATE reels SET "publishedAt" = "publishedAt" - interval '2 days' WHERE "creatorId" = '${userId}' AND "publishedAt" IS NOT NULL`);
+}
