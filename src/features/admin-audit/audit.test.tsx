@@ -95,6 +95,17 @@ describe("audit log", () => {
     expect(await screen.findByRole("button", { name: /try again|retry/i })).toBeInTheDocument();
   });
 
+  it("refuses a backwards date range with a message by the dates, and sends nothing", async () => {
+    renderWithClient(<AuditLog />);
+    await screen.findByText("role.update");
+    await userEvent.type(screen.getByLabelText("From"), "2026-11-09");
+    await userEvent.type(screen.getByLabelText("To"), "2026-11-01");
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("From must not be after To.");
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByRole("table", { name: "Audit log" })).toBeInTheDocument();
+  });
+
   it("offers to clear filters when they match nothing", async () => {
     url = "/admin/audit?actorId=nobody";
     routes({ "GET /v1/admin/audit": () => ok({ items: [], nextCursor: null }) });

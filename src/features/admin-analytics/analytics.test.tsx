@@ -20,6 +20,7 @@ vi.mock("next/navigation", () => ({
 
 import { fail, ok, renderWithClient, wire, type Handler } from "@/test/studio-support";
 import { AnalyticsPage } from "./analytics-page";
+import { downloadCsv, filenameOf } from "./queries";
 import { SeriesChart } from "./series-chart";
 
 const overview = {
@@ -178,6 +179,25 @@ describe("export", () => {
     expect(created[0]).toBe(csv);
     expect(api.GET).toHaveBeenCalledWith("/v1/admin/analytics/export", { params: { query: { keys: "signups", from: "2026-01-01", to: "2026-01-03" } }, parseAs: "blob" });
     expect(await screen.findByText("Downloaded skiller-analytics-2026-01-01_2026-01-03.csv.")).toBeInTheDocument();
+  });
+
+  it("reads the file name safely: filename* is decoded, a stray % does not throw, and the object url is released later", async () => {
+    const h = (v: string) => new Response(null, { headers: { "Content-Disposition": v } });
+    expect(filenameOf(h(`attachment; filename="plain.csv"; filename*=UTF-8''r%C3%A9sum%C3%A9.csv`))).toBe("résumé.csv");
+    expect(filenameOf(h('attachment; filename="100%.csv"'))).toBe("100%.csv");
+    expect(filenameOf(h("attachment"))).toBe("skiller-analytics.csv");
+    vi.useFakeTimers();
+    try {
+      const revoke = vi.fn();
+      vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: revoke }));
+      routes({ "GET /v1/admin/analytics/export": () => ({ data: new Blob(["a"]), response: new Response(null, { status: 200, headers: { "Content-Disposition": 'attachment; filename="a.csv"' } }) }) });
+      await downloadCsv({ from: "2026-01-01", to: "2026-01-03" }, "signups");
+      expect(revoke).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1000);
+      expect(revoke).toHaveBeenCalledWith("blob:x");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows the API's error and downloads nothing when the export fails", async () => {

@@ -120,6 +120,13 @@ describe("moderation queue", () => {
     await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/v1/admin/reviews/{id}/hide", { params: { path: { id: "rv1" } }, body: { reason: "abusive" } }));
   });
 
+  it("offers no Hide for a review whose content is gone", async () => {
+    queue = [item({ targetType: "COURSE_REVIEW", targetId: "rv2", preview: null, autoHidden: false })];
+    renderWithClient(<ModerationQueue />);
+    expect(await screen.findByText("The content is gone.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Hide / })).not.toBeInTheDocument();
+  });
+
   it("hides a question or an answer straight from its queue row, by the kind the API gives", async () => {
     queue = [
       item({ targetType: "COURSE_QA", targetKind: "QUESTION", targetId: "q1", preview: { text: "How?", status: "VISIBLE" }, autoHidden: false }),

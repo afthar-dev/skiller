@@ -44,7 +44,7 @@ export function useDecide() {
 
 /** The content kind a queue row can be hidden with: a review, or the question or answer a COURSE_QA row says it is. Null when the API did not say. */
 export function hideKindOf(item: QueueItem): ContentKind | null {
-  if (item.targetType === "COURSE_REVIEW") return "review";
+  if (item.targetType === "COURSE_REVIEW") return item.preview ? "review" : null;
   if (item.targetType === "COURSE_QA") return item.targetKind === "QUESTION" ? "question" : item.targetKind === "ANSWER" ? "answer" : null;
   return null;
 }

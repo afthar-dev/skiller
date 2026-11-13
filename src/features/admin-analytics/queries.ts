@@ -47,8 +47,18 @@ export function useRebuild() {
 /** The file name the API gave in Content-Disposition, or a plain default when the header is not readable. */
 export function filenameOf(response: Response): string {
   const header = response.headers.get("Content-Disposition") ?? "";
-  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header);
-  return match ? decodeURIComponent(match[1]) : "skiller-analytics.csv";
+  // filename* (RFC 5987, percent-encoded) wins over a plain filename; a stray % in either never throws.
+  const star = /filename\*\s*=\s*(?:[\w-]+'[^']*')?"?([^";]+)"?/i.exec(header);
+  const plain = /(?:^|[;\s])filename\s*=\s*"?([^";]+)"?/i.exec(header);
+  const safe = (raw: string) => {
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return raw;
+    }
+  };
+  const name = (star ? safe(star[1]) : plain ? safe(plain[1]) : "").trim();
+  return name || "skiller-analytics.csv";
 }
 
 /** Asks the API for the CSV and hands it to the browser as a download, byte for byte, under the API's file name. */
@@ -75,6 +85,7 @@ export async function downloadCsv(range: Range, key: string): Promise<string> {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Some browsers cancel the download if the URL is revoked at once.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   return name;
 }

@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AdminPage, DataTable, formatDateTime, prettyJson, useUrlFilters, type Column } from "@/features/admin-kit";
+import { AdminPage, DataTable, formatDateTime, prettyJson, rangeProblem, useUrlFilters, type Column } from "@/features/admin-kit";
 import { useAudit, useDeadEvents, type AuditEntry, type DeadEvent } from "./queries";
 
 /** A JSON value as indented text in a <pre>: React escapes it, so whatever a payload holds is only ever shown. */
@@ -46,6 +47,7 @@ const COLUMNS: Column<AuditEntry>[] = [
 export function AuditLog() {
   const url = useUrlFilters(["actorId", "targetType", "targetId", "action", "from", "to"] as const);
   const query = useAudit(url.values, url.cursor);
+  const [problem, setProblem] = useState("");
   return (
     <AdminPage title="Audit log" description="Every change made by staff or the system, newest first. The details are the recorded state before and after, as text.">
       <form
@@ -57,6 +59,9 @@ export function AuditLog() {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           const get = (name: string) => String(data.get(name) ?? "").trim();
+          const bad = rangeProblem(get("from"), get("to"));
+          setProblem(bad);
+          if (bad) return;
           url.set({ actorId: get("actorId"), targetType: get("targetType"), targetId: get("targetId"), action: get("action"), from: get("from"), to: get("to") });
         }}
       >
@@ -74,10 +79,15 @@ export function AuditLog() {
             <label htmlFor={`audit-${name}`} className="text-sm font-medium">
               {label}
             </label>
-            <Input id={`audit-${name}`} name={name} type={name === "from" || name === "to" ? "date" : "text"} defaultValue={url.values[name]} className={width} maxLength={100} />
+            <Input id={`audit-${name}`} name={name} aria-invalid={problem && (name === "from" || name === "to") ? true : undefined} type={name === "from" || name === "to" ? "date" : "text"} defaultValue={url.values[name]} className={width} maxLength={100} />
           </div>
         ))}
         <Button type="submit">Filter</Button>
+        {problem && (
+          <p role="alert" className="w-full text-sm text-error">
+            {problem}
+          </p>
+        )}
       </form>
       <DataTable
         label="Audit log"
