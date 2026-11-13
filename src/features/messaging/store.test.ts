@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { addMessages, getThread, newestId, resetMessaging, setStreamStatus, getStreamStatus } from "./store";
+import { addMessages, catchUpFrom, getThread, ingest, markCaughtUp, newestId, resetMessaging, setStreamStatus, getStreamStatus } from "./store";
 import { message } from "./test-support";
 
 beforeEach(() => resetMessaging());
@@ -34,6 +34,18 @@ describe("message store", () => {
     expect(newestId("c1")).toBeNull();
     addMessages("c1", [message("m1"), message("m9")]);
     expect(newestId("c1")).toBe("m9");
+  });
+
+  it("the watermark follows catch-up results only, never stream events (a dropped message must stay fetchable)", () => {
+    addMessages("c1", [message("m1"), message("m2")]);
+    markCaughtUp("c1", "m2");
+    setStreamStatus("live");
+    markCaughtUp("c1", "m2");
+    ingest("c1", message("m4")); // m3 was lost between m2 and m4
+    expect(getThread("c1").map((m) => m.id)).toEqual(["m1", "m2", "m4"]);
+    expect(catchUpFrom("c1")).toBe("m2");
+    markCaughtUp("c1", "m4"); // a catch-up that returned up to m4 vouches for it
+    expect(catchUpFrom("c1")).toBe("m4");
   });
 
   it("forgets everything on reset", () => {

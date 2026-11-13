@@ -12,13 +12,10 @@ import { compareMessages, type Message } from "./types";
 type Snapshot = { threads: ReadonlyMap<string, readonly Message[]>; status: StreamStatus };
 
 // Catching up asks the API for "everything after id X", so X must be a point up to which this tab holds every message. The newest id held is
-// not always that: after a reconnect the stream can deliver m4 before the gap (m3) is fetched. So each thread keeps a watermark, moved only
-// when the thread is known to be gap-free: by a catch-up (or the first page), and by stream events while the stream has been live since then.
+// not always that: the stream can deliver m4 while m3 was lost (a reconnect gap, or a push the server dropped). So each thread keeps a
+// watermark that moves only with what the API itself returned in order: a catch-up or the first page. Stream events never move it; a
+// message already held is simply fetched again and merged by id.
 const watermarks = new Map<string, string>();
-const verified = new Set<string>();
-// Counts the times the stream left live. A catch-up that began in an earlier epoch cannot vouch for the thread.
-let epoch = 0;
-export const streamEpoch = (): number => epoch;
 
 const EMPTY: readonly Message[] = Object.freeze([]);
 let snapshot: Snapshot = { threads: new Map(), status: "connecting" };
@@ -67,22 +64,16 @@ export const catchUpFrom = (conversationId: string): string | null => watermarks
 
 export const hasWatermark = (conversationId: string): boolean => watermarks.has(conversationId);
 
-/** The thread holds everything up to its newest message (a catch-up or first page just finished). */
-export function markCaughtUp(conversationId: string, upTo?: string | null, startedInEpoch: number = epoch): void {
-  const id = upTo ?? newestId(conversationId);
-  if (!id) return;
+/** The thread holds everything up to `upTo`: the last id a catch-up (or the first page) got back from the API. */
+export function markCaughtUp(conversationId: string, upTo: string | null): void {
+  if (!upTo) return;
   const old = watermarks.get(conversationId);
-  if (!old || id > old) watermarks.set(conversationId, id);
-  if (snapshot.status === "live" && startedInEpoch === epoch) verified.add(conversationId);
+  if (!old || upTo > old) watermarks.set(conversationId, upTo);
 }
 
-/** A message the live stream delivered: stored, and the watermark follows it while the thread is verified and the stream is live. */
+/** A message the live stream delivered: stored, nothing more. (The watermark is not moved by it; see above.) */
 export function ingest(conversationId: string, message: Message): void {
   addMessages(conversationId, [message]);
-  if (snapshot.status === "live" && verified.has(conversationId)) {
-    const old = watermarks.get(conversationId);
-    if (!old || message.id > old) watermarks.set(conversationId, message.id);
-  }
 }
 
 export function useThread(conversationId: string): readonly Message[] {
@@ -91,11 +82,6 @@ export function useThread(conversationId: string): readonly Message[] {
 
 export function setStreamStatus(status: StreamStatus): void {
   if (snapshot.status === status) return;
-  // Leaving live: nothing is promised about what happens in the dark. Each thread must catch up before it is trusted again.
-  if (snapshot.status === "live") {
-    verified.clear();
-    epoch++;
-  }
   emit({ ...snapshot, status });
 }
 export const getStreamStatus = (): StreamStatus => snapshot.status;
@@ -105,6 +91,5 @@ export function useStreamStatus(): StreamStatus {
 
 export function resetMessaging(): void {
   watermarks.clear();
-  verified.clear();
   emit({ threads: new Map(), status: "connecting" });
 }

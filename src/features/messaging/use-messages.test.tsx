@@ -12,7 +12,7 @@ vi.mock("@/features/auth", () => ({
   onSessionEnded: () => () => undefined,
 }));
 
-import { POLL_MS, useMessages } from "./use-messages";
+import { LIVE_CATCH_UP_MS, POLL_MS, useMessages } from "./use-messages";
 import { addMessages, getThread, ingest, resetMessaging, setStreamStatus } from "./store";
 import { fail, message, ME, ok, renderHookWithClient } from "./test-support";
 
@@ -82,6 +82,34 @@ describe("useMessages", () => {
     expect(ids()).toEqual(["m1", "m2", "m3", "m4", "m5"]);
   });
 
+  it.each(["connecting", "stopped"] as const)("polls while the stream is %s too, not only when it is down", async (status) => {
+    const { result } = renderHookWithClient(() => useMessages("c1"));
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    act(() => setStreamStatus("live"));
+    act(() => setStreamStatus(status));
+    server.push(message("m3"));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_MS)));
+    expect(ids()).toEqual(["m1", "m2", "m3"]);
+    server.push(message("m4"));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_MS)));
+    expect(ids()).toEqual(["m1", "m2", "m3", "m4"]);
+  });
+
+  it("repairs a message the live stream dropped: the watermark ignores stream events and a live thread catches up every minute", async () => {
+    const { result } = renderHookWithClient(() => useMessages("c1"));
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    act(() => setStreamStatus("live"));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+    server.push(message("m3"), message("m4")); // m3's push was lost
+    act(() => ingest("c1", message("m4")));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_MS * 3))); // live: no 10 s polling
+    expect(ids()).toEqual(["m1", "m2", "m4"]);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(LIVE_CATCH_UP_MS)));
+    expect(ids()).toEqual(["m1", "m2", "m3", "m4"]);
+  });
+
   it("after the stream returns, a message sent while it was down is fetched with ?after= and nothing doubles", async () => {
     const { result } = renderHookWithClient(() => useMessages("c1"));
     await waitFor(() => expect(result.current.messages).toHaveLength(2));
@@ -107,30 +135,41 @@ describe("useMessages", () => {
       expect(post).toHaveBeenCalledWith("/v1/conversations/{id}/messages", { params: { path: { id: "c1" } }, body: { body: "hello" } });
     });
 
-    it("throws on failure, adds nothing, and a retry sends the same text again", async () => {
-      post.mockResolvedValueOnce(fail(500)).mockResolvedValueOnce(ok(message("m3", { senderId: ME, body: "hello" }), 201));
+    it("sends the caller's clientMessageId with the text", async () => {
+      post.mockResolvedValueOnce(ok(message("m3", { senderId: ME, body: "hello" }), 201));
       const { result } = renderHookWithClient(() => useMessages("c1"));
       await waitFor(() => expect(result.current.messages).toHaveLength(2));
-      await act(async () => {
-        await expect(result.current.send("hello")).rejects.toMatchObject({ status: 500 });
-      });
-      expect(ids()).toEqual(["m1", "m2"]);
-      await act(async () => void (await result.current.send("hello")));
-      expect(ids()).toEqual(["m1", "m2", "m3"]);
-      expect(post).toHaveBeenCalledTimes(2);
+      await act(async () => void (await result.current.send("hello", "0d9c2a4e-0000-4000-8000-000000000001")));
+      expect(post).toHaveBeenCalledWith("/v1/conversations/{id}/messages", { params: { path: { id: "c1" } }, body: { body: "hello", clientMessageId: "0d9c2a4e-0000-4000-8000-000000000001" } });
     });
 
-    it("does not send twice when the first attempt timed out but had reached the server", async () => {
-      post.mockRejectedValueOnce(new TypeError("network timeout"));
+    it("throws on failure, adds nothing, and a retry sends the same text with the same key (the server drops a duplicate)", async () => {
+      post.mockResolvedValueOnce(fail(500)).mockResolvedValueOnce(ok(message("m3", { senderId: ME, body: "hello" }), 200));
       const { result } = renderHookWithClient(() => useMessages("c1"));
       await waitFor(() => expect(result.current.messages).toHaveLength(2));
       await act(async () => {
-        await expect(result.current.send("hello")).rejects.toBeInstanceOf(TypeError);
+        await expect(result.current.send("hello", "key-1")).rejects.toMatchObject({ status: 500 });
       });
-      server.push(message("m3", { senderId: ME, body: "hello" })); // it did arrive
-      await act(async () => void (await result.current.send("hello")));
-      expect(post).toHaveBeenCalledTimes(1);
+      expect(ids()).toEqual(["m1", "m2"]);
+      await act(async () => void (await result.current.send("hello", "key-1")));
       expect(ids()).toEqual(["m1", "m2", "m3"]);
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(post.mock.calls.map((c) => (c[1] as { body: { clientMessageId: string } }).body.clientMessageId)).toEqual(["key-1", "key-1"]);
+    });
+
+    it("a timed-out send is retried through the server's idempotency, never by guessing from the thread", async () => {
+      post.mockRejectedValueOnce(new TypeError("network timeout")).mockResolvedValueOnce(ok(message("m3", { senderId: ME, body: "hello" }), 200));
+      const { result } = renderHookWithClient(() => useMessages("c1"));
+      await waitFor(() => expect(result.current.messages).toHaveLength(2));
+      await act(async () => {
+        await expect(result.current.send("hello", "key-2")).rejects.toBeInstanceOf(TypeError);
+      });
+      // The same words from another device must not pass for the retry.
+      server.push(message("m9", { senderId: ME, body: "hello" }));
+      get.mockClear();
+      await act(async () => void (await result.current.send("hello", "key-2")));
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(get).not.toHaveBeenCalled();
     });
 
     it("ignores a second tap while one send is running", async () => {

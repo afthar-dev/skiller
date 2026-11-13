@@ -93,8 +93,9 @@ export async function markConversationRead(id: string): Promise<void> {
   unwrap(await api.POST("/v1/conversations/{id}/read", { params: { path: { id } } }));
 }
 
-export async function sendMessage(id: string, body: string): Promise<Message> {
-  return unwrap(await api.POST("/v1/conversations/{id}/messages", { params: { path: { id } }, body: { body } }));
+/** `clientMessageId`: one per user attempt, reused on a retry, so the server never stores the same send twice. */
+export async function sendMessage(id: string, body: string, clientMessageId?: string): Promise<Message> {
+  return unwrap(await api.POST("/v1/conversations/{id}/messages", { params: { path: { id } }, body: { body, ...(clientMessageId ? { clientMessageId } : {}) } }));
 }
 
 export async function fetchMessages(id: string, query: { cursor?: string; after?: string; limit?: number }) {

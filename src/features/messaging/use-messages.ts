@@ -4,16 +4,19 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 import { useSession } from "@/features/auth";
 import { fetchMessages, messagingKeys, refreshInbox, sendMessage } from "./queries";
-import { addMessages, catchUpFrom, getThread, hasWatermark, markCaughtUp, newestId, streamEpoch, useStreamStatus, useThread } from "./store";
+import { addMessages, catchUpFrom, hasWatermark, markCaughtUp, useStreamStatus, useThread } from "./store";
 import type { Message } from "./types";
 
 export const POLL_MS = 10_000;
+/** While the stream is live the open thread still asks `?after=` this often: a push the server dropped is repaired without a reconnect. */
+export const LIVE_CATCH_UP_MS = 60_000;
 const CATCH_UP_PAGE = 100;
 const FIRST_PAGE = 30;
 
 /**
  * One thread: its first page and earlier pages from the API, plus everything that arrives by stream, polling and send, merged by id.
- * While the stream is down the open thread asks `?after=` every 10 s; when the stream comes back (and when the tab wakes) it asks once.
+ * Whenever the stream is not live (connecting, down or stopped) the open thread asks `?after=` every 10 s; while it is live, once a minute; and
+ * when the stream comes back or the tab wakes, once more.
  */
 export function useMessages(conversationId: string) {
   const queryClient = useQueryClient();
@@ -52,7 +55,6 @@ export function useMessages(conversationId: string) {
     }
     const once = async () => {
       try {
-        const epoch = streamEpoch();
         let after = catchUpFrom(conversationId);
         for (;;) {
           if (!after) return;
@@ -61,7 +63,7 @@ export function useMessages(conversationId: string) {
           if (page.items.some((m) => m.senderId !== myId)) refreshInbox(queryClient);
           // Caught up to what the server returned, not to what the stream put in the store meanwhile (that may sit beyond a gap).
           after = page.items.reduce((best, m) => (m.id > best ? m.id : best), after);
-          markCaughtUp(conversationId, after, epoch);
+          markCaughtUp(conversationId, after);
           if (page.items.length < CATCH_UP_PAGE) return;
         }
       } catch {
@@ -82,11 +84,12 @@ export function useMessages(conversationId: string) {
 
   const loaded = pages.isSuccess;
 
-  // Stream down: ask now and every 10 s.
+  // Stream not live: ask now and every 10 s. Live: every minute, to repair what a dropped push left out.
   useEffect(() => {
-    if (!loaded || streamStatus !== "down") return;
-    void catchUp();
-    const timer = setInterval(() => void catchUp(), POLL_MS);
+    if (!loaded) return;
+    const live = streamStatus === "live";
+    if (!live) void catchUp();
+    const timer = setInterval(() => void catchUp(), live ? LIVE_CATCH_UP_MS : POLL_MS);
     return () => clearInterval(timer);
   }, [loaded, streamStatus, catchUp]);
 
@@ -114,29 +117,18 @@ export function useMessages(conversationId: string) {
     };
   }, [loaded, catchUp]);
 
-  // A send that failed without an answer may still have reached the server. The retry first looks for it, so it is never sent twice.
-  const attempt = useRef<{ text: string; anchor: string | null } | null>(null);
   const sending = useRef(false);
 
-  /** Sends text; throws when it failed (the text stays the caller's). A second call while one is running does nothing. */
+  /**
+   * Sends text; throws when it failed (the text stays the caller's). A second call while one is running does nothing. `clientMessageId` is the
+   * caller's id for this attempt: a retry of a send that did reach the server passes the same one and gets the first message back.
+   */
   const send = useCallback(
-    async (text: string): Promise<Message | null> => {
+    async (text: string, clientMessageId?: string): Promise<Message | null> => {
       if (sending.current) return null;
       sending.current = true;
       try {
-        if (attempt.current && attempt.current.text === text) {
-          await catchUp();
-          const anchor = attempt.current.anchor;
-          const delivered = getThread(conversationId).find((m) => m.senderId === myId && m.body === text && (anchor === null || m.id > anchor));
-          if (delivered) {
-            attempt.current = null;
-            return delivered;
-          }
-        } else {
-          attempt.current = { text, anchor: newestId(conversationId) };
-        }
-        const message = await sendMessage(conversationId, text);
-        attempt.current = null;
+        const message = await sendMessage(conversationId, text, clientMessageId);
         addMessages(conversationId, [message]);
         refreshInbox(queryClient);
         return message;
@@ -144,7 +136,7 @@ export function useMessages(conversationId: string) {
         sending.current = false;
       }
     },
-    [conversationId, myId, catchUp, queryClient],
+    [conversationId, queryClient],
   );
 
   return {
