@@ -11,5 +11,5 @@ export type { Reel, ReelPage, ReelCreator } from "./types";
 export { ReelsView } from "./reels-view";
 export { ReelSearchBox } from "./search-box";
 export { useHideCreator, BlockDialog } from "./hide-creator";
-export { ReportDialog } from "./report-dialog";
+export { REPORT_REASONS, ReportDialog } from "./report-dialog";
 export { hideCreator, showCreator, isCreatorHidden, resetAvailability } from "./availability";

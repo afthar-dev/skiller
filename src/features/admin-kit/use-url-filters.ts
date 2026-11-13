@@ -9,8 +9,11 @@ export type UrlFilters<K extends string> = {
   cursor: string;
   /** How many filters are set. */
   active: number;
-  /** Changes filters. The cursor is always dropped: a cursor only means something for the filters that made it. */
-  set(patch: Partial<Record<K, string>>): void;
+  /**
+   * Changes filters. The cursor is dropped: a cursor only means something for the filters that made it. Pass `{ keepCursor: true }` for a
+   * parameter that is not a filter (the row open in a side panel), which must not send the list back to its first page.
+   */
+  set(patch: Partial<Record<K, string>>, options?: { keepCursor?: boolean }): void;
   /** Moves to the page behind `cursor` ("" for the first page), keeping the filters. */
   setCursor(cursor: string): void;
   /** Clears every filter and the cursor. */
@@ -40,13 +43,13 @@ export function useUrlFilters<K extends string>(keys: readonly K[]): UrlFilters<
     values,
     cursor,
     active: keys.filter((k) => values[k] !== "").length,
-    set: (patch) =>
+    set: (patch, options) =>
       go((next) => {
         for (const [k, v] of Object.entries(patch) as [K, string | undefined][]) {
           if (v) next.set(k, v);
           else next.delete(k);
         }
-        next.delete("cursor");
+        if (!options?.keepCursor) next.delete("cursor");
       }),
     setCursor: (c) => go((next) => (c ? next.set("cursor", c) : next.delete("cursor"))),
     clear: () =>

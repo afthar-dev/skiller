@@ -1,4 +1,4 @@
-import { Activity, Flag, Gauge, Layers, ListChecks, ScrollText, Settings, ShieldCheck, Tags, Users, type LucideIcon } from "lucide-react";
+import { Activity, EyeOff, Flag, Gauge, Layers, ListChecks, ScrollText, Settings, ShieldCheck, Tags, Users, type LucideIcon } from "lucide-react";
 
 export type AdminNavItem = {
   label: string;
@@ -27,6 +27,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     items: [
       { label: "Moderation", href: "/admin/moderation", icon: Flag, permissions: ["moderation.review"] },
       { label: "Course review", href: "/admin/courses/review", icon: ListChecks, permissions: ["course.review"] },
+      { label: "Content hides", href: "/admin/content", icon: EyeOff, permissions: ["course.review"] },
     ],
   },
   {

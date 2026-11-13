@@ -71,6 +71,13 @@ describe("useUrlFilters", () => {
     expect(url).toBe("/admin/users?q=ada&status=SUSPENDED");
   });
 
+  it("keeps the cursor for a parameter that is not a filter", () => {
+    url = "/admin/courses/review?cursor=c5";
+    const { result } = renderHook(() => useUrlFilters(["course"] as const));
+    act(() => result.current.set({ course: "intro" }, { keepCursor: true }));
+    expect(url).toBe("/admin/courses/review?cursor=c5&course=intro");
+  });
+
   it("makes each change a history entry so back and forward work", () => {
     const { result } = renderHook(() => useUrlFilters(["q"] as const));
     act(() => result.current.set({ q: "a" }));
