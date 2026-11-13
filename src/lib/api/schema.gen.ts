@@ -3179,7 +3179,7 @@ export interface paths {
         /** My conversations, most recently active first, with unread counts. `archived=true` lists the archived ones */
         get: operations["Conversations_list"];
         put?: never;
-        /** Message a person (get-or-create the conversation of the pair and append the message). 201 when the conversation is new, 200 when it existed. From a gig: send gigId (a live gig of that person). MESSAGING_NOT_ALLOWED never says why (block, the person's setting or their account); 20 new people a day and 60 messages an hour */
+        /** Message a person (get-or-create the conversation of the pair and append the message). 201 when the conversation is new, 200 when it existed. Optional clientMessageId (uuid, unique per sender): a repeat returns the first message and its conversation with 200 and sends nothing again. From a gig: send gigId (a live gig of that person). MESSAGING_NOT_ALLOWED never says why (block, the person's setting or their account); 20 new people a day and 60 messages an hour */
         post: operations["Conversations_start"];
         delete?: never;
         options?: never;
@@ -3211,7 +3211,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Server-sent events: `message` events for my conversations as they happen (text/event-stream). A comment line every 25 s keeps it alive; the stream ends with an `expired` or `revoked` event when the access token or session ends, then reconnect with a fresh token. Send the Authorization header (fetch-based SSE clients; the browser EventSource cannot). Everything here is also available by polling GET /conversations/:id/messages?after= */
+        /** Server-sent events: `message` events for my conversations as they happen (text/event-stream). A comment line every 25 s keeps it alive; the stream ends with an `expired` or `revoked` event when the access token or session ends, then reconnect with a fresh token. A stream closed because the member opened a sixth one ends with a `replaced` event: do not reconnect from that tab on a timer. Send the Authorization header (fetch-based SSE clients; the browser EventSource cannot). Everything here is also available by polling GET /conversations/:id/messages?after= */
         get: operations["Conversations_stream"];
         put?: never;
         post?: never;
@@ -3231,7 +3231,7 @@ export interface paths {
         /** Messages of one of my conversations, newest first with a cursor. `after=<message id>` returns the messages since then, oldest first (polling). A hidden or removed message has no text. Anyone else's conversation is a 404 */
         get: operations["Conversations_messages"];
         put?: never;
-        /** Send a plain-text message (at most 4000 characters) in one of my conversations. 60 messages an hour */
+        /** Send a plain-text message (at most 4000 characters) in one of my conversations. 60 messages an hour. Optional clientMessageId (uuid, unique per sender): a repeat returns the first message with 200 and sends nothing again */
         post: operations["Conversations_send"];
         delete?: never;
         options?: never;
@@ -15677,6 +15677,8 @@ export interface operations {
                     /** Format: uuid */
                     gigId?: string;
                     message: string;
+                    /** Format: uuid */
+                    clientMessageId?: string;
                 };
             };
         };
@@ -15766,7 +15768,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Server-sent events (`text/event-stream`). Read it with fetch and the `Authorization: Bearer` header; the browser EventSource cannot send it. Events: `message` (data: `MessageStreamEvent`, for both participants of a conversation, the sender's other devices too), `expired` (the access token ended) and `revoked` (the session was signed out or revoked); both end the stream with data `{}`, then reconnect with a fresh token. A comment line (`: ping`) is sent every 25 seconds to keep the stream alive. At most 5 streams per user: opening another closes the oldest. */
+            /** @description Server-sent events (`text/event-stream`). Read it with fetch and the `Authorization: Bearer` header; the browser EventSource cannot send it. Events: `message` (data: `MessageStreamEvent`, for both participants of a conversation, the sender's other devices too), `expired` (the access token ended) and `revoked` (the session was signed out or revoked); both end the stream with data `{}`, then reconnect with a fresh token. `replaced` (data `{}`) is sent before the oldest stream is closed because the user opened more than 5: the client should not reconnect on its own. A comment line (`: ping`) is sent every 25 seconds to keep the stream alive. At most 5 streams per user: opening another closes the oldest. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -15858,10 +15860,21 @@ export interface operations {
             content: {
                 "application/json": {
                     body: string;
+                    /** Format: uuid */
+                    clientMessageId?: string;
                 };
             };
         };
         responses: {
+            /** @description The same clientMessageId was sent before: the first message; nothing new was sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
             /** @description The message sent. */
             201: {
                 headers: {
