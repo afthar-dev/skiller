@@ -8,7 +8,7 @@ export function uniqueEmail(): string {
   return `e2e-${randomUUID()}@example.com`;
 }
 
-async function mailTo(email: string): Promise<SentMail[]> {
+export async function mailTo(email: string): Promise<SentMail[]> {
   const res = await fetch(`${urls.resend}/__mail?to=${encodeURIComponent(email)}`);
   return (await res.json()) as SentMail[];
 }
