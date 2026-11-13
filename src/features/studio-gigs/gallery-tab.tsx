@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { UploadField } from "@/components/upload-field";
 import { Button } from "@/components/ui/button";
 import { SaveBadge } from "@/features/studio-courses";
@@ -32,8 +32,10 @@ export function GalleryTab({ gig, locked }: { gig: StudioGig; locked: boolean })
   const latest = useRef(gallery);
   const saving = useRef(0);
   const shown = useRef(gallery);
-  shown.current = gallery;
-  if (saving.current === 0) latest.current = gallery;
+  useEffect(() => {
+    shown.current = gallery;
+    if (saving.current === 0) latest.current = gallery;
+  }, [gallery]);
 
   function saveList(next: string[]) {
     latest.current = next;
