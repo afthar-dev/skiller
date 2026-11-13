@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -143,7 +143,7 @@ describe("preview", () => {
     const frame = (await screen.findByTitle("Email preview")) as HTMLIFrameElement;
     expect(frame.tagName).toBe("IFRAME");
     expect(frame.getAttribute("sandbox")).toBe("");
-    expect(frame.getAttribute("srcdoc")).toBe(html);
+    expect(frame.getAttribute("srcdoc")).toBe(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">${html}`);
     expect(document.querySelector("h1")?.textContent).not.toBe("Big news"); // not injected into this document
     expect(document.querySelector("script")).toBeNull();
     expect(screen.getByText("Reaches 42 active members right now.")).toBeInTheDocument();
@@ -189,6 +189,16 @@ describe("send, pause, resume, cancel follow the API's state", () => {
     expect(screen.queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel campaign" })).toBeInTheDocument();
+  });
+
+  it("reads the Send at time as IST, not the browser's zone", async () => {
+    routes({ "POST /v1/admin/campaigns/{id}/send": () => ok(campaign({ status: "SCHEDULED" })) });
+    renderWithClient(<CampaignDetail campaignId="cm1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Send" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText(/Send at/), { target: { value: "2026-11-14T18:00" } });
+    await userEvent.click(dialog.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/v1/admin/campaigns/{id}/send", { params: { path: { id: "cm1" } }, body: { scheduledAt: "2026-11-14T12:30:00.000Z" } }));
   });
 
   it("shows the API's refusal when a big send has no second admin yet", async () => {
@@ -237,6 +247,23 @@ describe("send, pause, resume, cancel follow the API's state", () => {
 });
 
 describe("editing", () => {
+  it("clears the preview after a saved edit, so it is never the old subject or audience", async () => {
+    routes({
+      "POST /v1/admin/campaigns/{id}/preview": () => ok({ audience: 42, requiresApproval: false, subject: "Big news", html: "<p>x</p>" }),
+      "PATCH /v1/admin/campaigns/{id}": () => ((current = campaign({ subject: "Bigger news", updatedAt: "2026-01-02T00:00:00.000Z" })), ok(current)),
+    });
+    renderWithClient(<CampaignDetail campaignId="cm1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    expect(await screen.findByTitle("Email preview")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const subject = screen.getByLabelText(/^Subject/);
+    await userEvent.clear(subject);
+    await userEvent.type(subject, "Bigger news");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(screen.queryByTitle("Email preview")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Preview" })).toBeInTheDocument();
+  });
+
   it("edits a draft, sending only what changed, and warns that approval is withdrawn", async () => {
     current = campaign({ approvedById: "admin-b", approvedAt: "2026-01-02T00:00:00.000Z" });
     routes({ "PATCH /v1/admin/campaigns/{id}": () => ok(campaign({ subject: "Bigger news", lastEditedById: "admin-a" })) });

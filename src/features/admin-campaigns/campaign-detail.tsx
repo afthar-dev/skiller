@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AdminError, AdminPage, ConfirmDialog, PermissionGate, StatusChip, adminMessage, formatDateTime, humanize } from "@/features/admin-kit";
+import { AdminError, AdminPage, ConfirmDialog, PermissionGate, StatusChip, adminMessage, formatDateTime, humanize, istToIso } from "@/features/admin-kit";
 import { useSession } from "@/features/auth";
 import { CampaignForm, changedFields } from "./campaign-form";
 import { useCampaign, useCampaignAction, usePreview, useTestSend, useUpdateCampaign, type CampaignAction, type CampaignDetail as Detail, type CampaignFields } from "./queries";
@@ -32,6 +32,9 @@ function Counts({ title, counts }: { title: string; counts: Record<string, numbe
   );
 }
 
+/** Inside the frame: no remote loads at all (no images from the sender's hosts, no fonts, no frames), only inline styles and data: images. */
+const PREVIEW_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">`;
+
 /** The mail as members get it. The API's HTML goes into an iframe with every sandbox permission off: no scripts, no forms, no access to this app. */
 function PreviewPanel({ id }: { id: string }) {
   const preview = usePreview(id);
@@ -56,7 +59,7 @@ function PreviewPanel({ id }: { id: string }) {
           <p className="text-sm text-muted-foreground">
             Reaches {preview.data.audience} active members right now.{preview.data.requiresApproval ? " That is more than 10,000, so another admin must approve it before it can be sent." : ""}
           </p>
-          <iframe title="Email preview" sandbox="" srcDoc={preview.data.html} referrerPolicy="no-referrer" className="h-[32rem] w-full rounded-xl border border-border bg-white" />
+          <iframe title="Email preview" sandbox="" srcDoc={PREVIEW_CSP + preview.data.html} referrerPolicy="no-referrer" className="h-[32rem] w-full rounded-xl border border-border bg-white" />
         </>
       )}
     </section>
@@ -111,7 +114,7 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
   const draft = c.status === "DRAFT";
   // The author and the last editor can never approve; the API enforces it and says so if this page is stale.
   const mayApprove = draft && c.approvedById === null && mine !== undefined && mine !== c.createdById && mine !== c.lastEditedById;
-  const iso = scheduledAt ? new Date(scheduledAt).toISOString() : undefined;
+  const iso = scheduledAt ? istToIso(scheduledAt) : undefined;
 
   return (
     <AdminPage title={c.name} description={c.subject}>
@@ -200,7 +203,7 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
       )}
 
       <PermissionGate permission="campaign.manage">
-        <PreviewPanel id={c.id} />
+        <PreviewPanel key={c.updatedAt} id={c.id} />
       </PermissionGate>
 
       <section aria-label="Results" className="flex flex-col gap-3">
@@ -222,7 +225,7 @@ export function CampaignDetail({ campaignId }: { campaignId: string }) {
               <div className="flex flex-col gap-3">
                 <p>{COPY.send.description}</p>
                 <label className="flex flex-col gap-1 text-sm font-medium">
-                  Send at <span className="font-normal text-muted-foreground">(optional)</span>
+                  Send at <span className="font-normal text-muted-foreground">(IST, optional)</span>
                   <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="w-60" />
                 </label>
               </div>

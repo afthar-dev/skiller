@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { AdminPage, ConfirmDialog, DataTable, PermissionGate, StatusChip, adminMessage, filterControl, formatDateTime, oneOf, useUrlFilters, type Column , FilterBar } from "@/features/admin-kit";
+import { AdminPage, ConfirmDialog, DataTable, PermissionGate, StatusChip, adminMessage, filterControl, formatDateTime, istToIso, oneOf, useUrlFilters, type Column , FilterBar } from "@/features/admin-kit";
 import { fieldErrors } from "@/lib/api";
 import { bpsToPercent, formatPaise } from "@/lib/money/format";
 import { useCoupons, useCreateCoupon, useDeleteCoupon, useUpdateCoupon, type Coupon, type CouponInput } from "./queries";
@@ -12,12 +12,8 @@ import { useCoupons, useCreateCoupon, useDeleteCoupon, useUpdateCoupon, type Cou
 const valueText = (c: Coupon) => (c.kind === "PERCENT" ? `${bpsToPercent(c.value)}% off` : `${formatPaise(c.value)} off`);
 const scopeText = (c: Coupon) => (c.scope === "ALL" ? "Everything" : c.scope === "SELLER" ? `Seller ${c.ownerType ?? ""} ${c.ownerId ?? ""}` : `Item ${c.itemType ?? ""} ${c.itemId ?? ""}`);
 
-/** An `<input type=datetime-local>` value (a local time) as the ISO instant the API wants. */
-const isoOf = (local: string): string | undefined => {
-  if (!local) return undefined;
-  const d = new Date(local);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
-};
+/** An `<input type=datetime-local>` value (read as IST, not the browser's zone) as the ISO instant the API wants. */
+const isoOf = (local: string): string | undefined => istToIso(local);
 
 function CouponDialog({ onClose }: { onClose: () => void }) {
   const create = useCreateCoupon();
@@ -137,7 +133,7 @@ function CouponDialog({ onClose }: { onClose: () => void }) {
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="c-expires" className="text-sm font-medium">
-                Expires <span className="font-normal text-muted-foreground">(optional)</span>
+                Expires <span className="font-normal text-muted-foreground">(IST, optional)</span>
               </label>
               <Input id="c-expires" type="datetime-local" value={f.expiresAt} onChange={(e) => set({ expiresAt: e.target.value })} />
             </div>
