@@ -17,21 +17,28 @@ export type NavItem = {
 export const ADMIN_PERMISSIONS = [
   "user.view",
   "user.suspend",
+  "user.revoke_sessions",
   "rbac.view",
   "rbac.manage",
+  "role.grant",
   "audit.view",
   "moderation.review",
   "course.review",
   "course.manage_any",
+  "course.categories.manage",
   "billing.view_any",
+  "billing.refund",
+  "billing.plans.manage",
+  "billing.coupons.manage",
   "finance.view",
+  "finance.reconcile",
+  "wallet.view_any",
+  "payout.approve",
+  "campaign.manage",
   "settings.manage",
   "flags.manage",
   "analytics.view",
 ] as const;
-
-// Sections that land in later phases go to a neutral "arrives soon" page.
-const soon = (feature: string) => `/soon?feature=${feature}`;
 
 export function navItems(me: Me | null): NavItem[] {
   const items: NavItem[] = [
@@ -46,7 +53,7 @@ export function navItems(me: Me | null): NavItem[] {
   }
   const adminPermission = ADMIN_PERMISSIONS.find((p) => me?.permissions.includes(p));
   if (adminPermission) {
-    items.push({ label: "Admin", href: soon("admin"), icon: ShieldCheck, permission: adminPermission, bottom: false });
+    items.push({ label: "Admin", href: "/admin", icon: ShieldCheck, permission: adminPermission, bottom: false });
   }
   return items;
 }

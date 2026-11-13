@@ -44,6 +44,10 @@ describe("navItems", () => {
     expect(items.filter((i) => i.bottom).map((i) => i.label)).toEqual(["Home", "Courses", "Reels", "Messages", "Profile"]);
     expect(items.map((i) => i.label)).toEqual(expect.arrayContaining(["Studio", "Admin"]));
   });
+  it("sends Admin to /admin and opens it for any admin-area permission", () => {
+    expect(navItems(withMe({ permissions: ["payout.approve"] })).find((i) => i.label === "Admin")?.href).toBe("/admin");
+    expect(labels(withMe({ permissions: ["campaign.manage"] }))).toContain("Admin");
+  });
   it("shows Admin only with an admin-area permission", () => {
     expect(labels(withMe({ permissions: ["course.create", "media.upload"] }))).not.toContain("Admin");
     expect(labels(withMe({ permissions: ["user.view"] }))).toContain("Admin");
