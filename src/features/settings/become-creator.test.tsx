@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const reload = vi.fn();
 let me: { profile: { isCreator: boolean } };
-vi.mock("@/features/auth", () => ({ useSession: () => ({ status: "signedIn", me, reload }) }));
+vi.mock("@/features/auth", () => ({ useSession: () => ({ status: "signedIn", me, reload }), onSessionEnded: () => () => undefined }));
 
 const post = vi.fn();
 vi.mock("@/lib/api", async () => {

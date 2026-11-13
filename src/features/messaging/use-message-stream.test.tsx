@@ -104,7 +104,8 @@ describe("the tab's message stream", () => {
   });
 
   it("raises the unread badge when someone else's message arrives, but not for my own", async () => {
-    get.mockResolvedValueOnce(ok({ count: 0 })).mockResolvedValue(ok({ count: 1 }));
+    let reads = 0;
+    get.mockImplementation(async (path: string) => (path === "/v1/me/blocks" ? ok({ items: [], nextCursor: null }) : ok({ count: reads++ === 0 ? 0 : 1 })));
     renderWithClient(
       <>
         <MessagingLive />

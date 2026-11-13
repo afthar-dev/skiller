@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const signOut = vi.fn();
-vi.mock("@/features/auth", () => ({ useSession: () => ({ status: "signedIn", me: {}, signOut }) }));
+vi.mock("@/features/auth", () => ({ useSession: () => ({ status: "signedIn", me: {}, signOut }), onSessionEnded: () => () => undefined }));
 
 const get = vi.fn();
 const post = vi.fn();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { showCreator } from "@/features/reels";
 import { api, unwrap } from "@/lib/api";
 import type { paths } from "@/lib/api";
 
@@ -127,6 +128,11 @@ export function useRemoveRelation(kind: RelationKind) {
         });
       }
       return { previous };
+    },
+    onSuccess: (_data, handle, context) => {
+      if (kind !== "blocks") return;
+      const row = context?.previous?.pages.flatMap((page) => page.items).find((r) => r.handle === handle);
+      showCreator({ id: row?.id, handle }); // their conversations and reels may show again in this visit
     },
     onError: (_error, _handle, context) => {
       if (context?.previous) queryClient.setQueryData(key, context.previous);

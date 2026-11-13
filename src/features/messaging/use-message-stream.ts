@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useSession } from "@/features/auth";
 import { env } from "@/lib/env";
 import { getAccessToken, refreshSession } from "@/lib/api";
+import { seedBlockedCreators } from "./blocks";
 import { refreshInbox, messagingKeys } from "./queries";
 import { ingest, setStreamStatus } from "./store";
 import { openMessageStream } from "./stream";
@@ -57,6 +58,7 @@ export function useMessageStream(): void {
   useEffect(() => {
     if (!signedIn) return;
     startMessageStream(queryClient, userId);
+    void seedBlockedCreators(); // people I blocked before this visit stay out of the inbox, threads and badge
     return stopMessageStream;
   }, [signedIn, userId, queryClient]);
 
