@@ -16,7 +16,7 @@ export const picturesOf = (gig: Pick<PublicGig, "coverUrl" | "galleryUrls">): st
  */
 export function GigDetail({ gig }: { gig: PublicGig }) {
   const { seller } = gig;
-  const lowest = gig.packages[0];
+  const lowest = gig.packages.reduce<(typeof gig.packages)[number] | undefined>((best, p) => (best === undefined || BigInt(p.pricePaise) < BigInt(best.pricePaise) ? p : best), undefined);
   return (
     <article className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:grid lg:grid-cols-[1fr_22rem] lg:gap-10 lg:py-10">
       <div className="min-w-0 space-y-8">
