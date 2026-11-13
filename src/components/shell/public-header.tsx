@@ -20,16 +20,17 @@ export function PublicHeader() {
         >
           <Logo />
         </Link>
-        <div className="flex items-center gap-1 sm:gap-2">
-          <Button asChild variant="ghost">
+        {/* Tight on a 375 px phone: logo, two links, the theme switch and one account button must all fit, so the paddings are small below 640 px. */}
+        <div className="flex items-center gap-0 sm:gap-2">
+          <Button asChild variant="ghost" className="px-2 sm:px-4">
             <Link href="/courses">Courses</Link>
           </Button>
-          <Button asChild variant="ghost">
+          <Button asChild variant="ghost" className="px-2 sm:px-4">
             <Link href="/gigs">Gigs</Link>
           </Button>
           <ThemeToggle />
           {signedIn ? (
-            <Button asChild>
+            <Button asChild className="px-2.5 sm:px-4">
               <Link href="/home">Open Skiller</Link>
             </Button>
           ) : (
@@ -37,7 +38,7 @@ export function PublicHeader() {
               <Button asChild variant="ghost" className="hidden sm:inline-flex">
                 <Link href="/sign-in">Sign in</Link>
               </Button>
-              <Button asChild>
+              <Button asChild className="px-2.5 sm:px-4">
                 <Link href="/sign-in">Get started</Link>
               </Button>
             </>
