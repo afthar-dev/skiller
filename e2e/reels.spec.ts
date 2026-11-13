@@ -174,7 +174,8 @@ test("a viewer reports a reel, then blocks its creator and the reel vanishes", a
     await expect(viewer.getByText(/No reels yet/)).toBeVisible(); // the list has loaded (it was the only reel with this tag) and does not hold the blocked creator's reel
     await expect(viewer.locator(`a[href="/reels/${s.reelId}"]`)).toHaveCount(0);
     await viewer.goto("/reels");
-    await expect(viewer.getByRole("feed")).toBeVisible();
+    // The feed has loaded: it lists reels, or (when this creator's was the only one) says there are none.
+    await expect(viewer.getByRole("feed").or(viewer.getByText("No reels yet"))).toBeVisible();
     await viewer.waitForTimeout(1_500);
     await expect(viewer.locator(`section[data-reel-id="${s.reelId}"]`)).toHaveCount(0);
   } finally {
