@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,7 +19,7 @@ const toast = { error: vi.fn(), success: vi.fn() };
 vi.mock("sonner", () => ({ toast: { error: (...a: unknown[]) => toast.error(...a), success: (...a: unknown[]) => toast.success(...a) } }));
 
 import { resetAvailability } from "@/features/reels";
-import { ingest, resetMessaging } from "./store";
+import { ingest, resetMessaging, setStreamStatus } from "./store";
 import { Thread } from "./thread";
 import { conversation, fail, message, ME, ok, renderWithClient, THEM } from "./test-support";
 import type { Conversation, Message } from "./types";
@@ -63,6 +63,35 @@ describe("Thread", () => {
     const log = await screen.findByRole("log", { name: "Messages" });
     await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(3));
     expect(within(log).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringContaining("text m1"), expect.stringContaining("my reply"), expect.stringContaining("latest from them")]);
+  });
+
+  it("announces only new incoming messages, in its own polite region; the list itself is not live", async () => {
+    renderWithClient(<Thread conversationId="c1" />);
+    const log = await screen.findByRole("log", { name: "Messages" });
+    await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(3));
+    expect(log).toHaveAttribute("aria-live", "off");
+    const announce = () => screen.getByTestId("new-message-announcement");
+    expect(announce()).toHaveAttribute("aria-live", "polite");
+    expect(announce()).toHaveTextContent("");
+    ingest("c1", message("m0", { body: "an older one", createdAt: "2026-11-13T09:00:00.000Z" })); // a "Load earlier" batch is older
+    await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(4));
+    expect(announce()).toHaveTextContent("");
+    ingest("c1", message("m5", { senderId: ME, body: "mine" }));
+    await waitFor(() => expect(within(log).getAllByRole("listitem")).toHaveLength(5));
+    expect(announce()).toHaveTextContent("");
+    ingest("c1", message("m6", { body: "fresh" }));
+    await waitFor(() => expect(announce()).toHaveTextContent("New message from Grace Hopper"));
+  });
+
+  it("says in plain sight when live updates are off, and not while the stream is live", async () => {
+    renderWithClient(<Thread conversationId="c1" />);
+    await screen.findByRole("log", { name: "Messages" });
+    act(() => setStreamStatus("live"));
+    expect(screen.queryByText("Live updates off")).not.toBeInTheDocument();
+    act(() => setStreamStatus("down"));
+    expect(await screen.findByText(/Live updates off/)).toBeVisible();
+    act(() => setStreamStatus("live"));
+    await waitFor(() => expect(screen.queryByText("Live updates off")).not.toBeInTheDocument());
   });
 
   it("marks the conversation read once it is on screen, and again for each new message from them", async () => {

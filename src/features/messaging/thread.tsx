@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { Composer } from "./composer";
 import { nameOf, whenText } from "./conversation-list";
 import { markConversationRead, refreshInbox, useArchiveConversation, useConversation } from "./queries";
+import { useStreamStatus } from "./store";
 import { useMessages } from "./use-messages";
 import type { Conversation, Message } from "./types";
 import { useQueryClient } from "@tanstack/react-query";
@@ -79,6 +80,20 @@ function ThreadView({ conversation }: { conversation: Conversation }) {
   // What the blocked person wrote stays out of sight.
   const visible = useMemo(() => thread.messages.filter((m) => !(blocked && counterpart && m.senderId === counterpart.id)), [thread.messages, blocked, counterpart]);
   const latestFromThem = [...visible].reverse().find((m) => m.senderId !== myId && m.body !== null) ?? null;
+
+  // Screen readers hear a message only when it is new: arrivals at the end from the other person, never a batch of older ones or my own.
+  const streamStatus = useStreamStatus();
+  const newest = visible[visible.length - 1]?.id ?? null;
+  const lastNewest = useRef<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    if (thread.isPending) return;
+    const previous = lastNewest.current;
+    lastNewest.current = newest;
+    if (previous === null || newest === null || newest <= previous) return;
+    const incoming = visible.filter((m) => m.id > previous && m.senderId !== myId);
+    if (incoming.length > 0) setAnnouncement(`New message from ${nameOf(conversation)}${incoming.length > 1 ? ` (${incoming.length} new)` : ""}`);
+  }, [newest, thread.isPending, visible, myId, conversation]);
 
   // Viewing marks it read: once for each newest message from them that was on screen while the tab was visible (the call is harmless to repeat).
   const newestIncoming = [...visible].reverse().find((m) => m.senderId !== myId && m.status === "VISIBLE")?.id ?? null;
@@ -175,6 +190,13 @@ function ThreadView({ conversation }: { conversation: Conversation }) {
         </p>
       )}
 
+      <span data-testid="new-message-announcement" aria-live="polite" className="sr-only">
+        {announcement}
+      </span>
+      {(streamStatus === "down" || streamStatus === "stopped") && (
+        <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">Live updates off. New messages appear within a few seconds.</p>
+      )}
+
       <div className="flex-1 py-4">
         {thread.isPending ? (
           <Loading label="Loading messages" />
@@ -192,7 +214,7 @@ function ThreadView({ conversation }: { conversation: Conversation }) {
             {visible.length === 0 ? (
               <Empty title="No messages yet" hint="Say hello below." />
             ) : (
-              <ol role="log" aria-label="Messages" aria-live="polite" className="flex flex-col gap-3">
+              <ol role="log" aria-label="Messages" aria-live="off" className="flex flex-col gap-3">
                 {visible.map((m) => (
                   <Bubble key={m.id} message={m} mine={m.senderId === myId} onReport={() => setReporting(m.id)} />
                 ))}
