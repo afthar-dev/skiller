@@ -8,7 +8,40 @@ export const VIEW_AFTER_MS = 3_000;
 /** Two beacons for one reel are never closer than this. */
 export const VIEW_MIN_GAP_MS = 5_000;
 
-type Mode = "now" | "hide" | "leave";
+type Mode = "now" | "hide" | "pagehide" | "leave";
+
+// When a beacon last went out for a reel and the most seconds reported: kept per reel id outside the component, because the feed
+// unmounts slides that are far away and a remount must still honour the 5 s gap.
+const sentState = new Map<string, { last: number; best: number }>();
+const stateOf = (reelId: string) => {
+  let s = sentState.get(reelId);
+  if (!s) sentState.set(reelId, (s = { last: Number.NEGATIVE_INFINITY, best: 0 }));
+  return s;
+};
+/** Forgets what was sent (tests, and a clean start). */
+export function resetViewBeacons(): void {
+  sentState.clear();
+}
+
+function deliver(reelId: string, sec: number, keepalive: boolean) {
+  const state = stateOf(reelId);
+  state.last = Date.now();
+  state.best = sec;
+  api
+    .POST("/v1/reels/{id}/views", { params: { path: { id: reelId } }, body: { watchedSec: sec }, ...(keepalive ? { keepalive: true } : {}) })
+    .catch(() => {
+      // A lost beacon costs one view at most; nothing to show the viewer.
+    });
+}
+
+/** Sends when the 5 s gap allows, else waits for it; checked again on every wake-up since another instance may have sent meanwhile. */
+function deliverWhenAllowed(reelId: string, sec: number) {
+  const state = stateOf(reelId);
+  if (sec <= state.best) return;
+  const wait = state.last + VIEW_MIN_GAP_MS - Date.now();
+  if (wait <= 0) return deliver(reelId, sec, false);
+  setTimeout(() => deliverWhenAllowed(reelId, sec), wait);
+}
 
 /**
  * Tells the API how long a reel has been watched. `onPlay` is the video's `playing` event (a frame is on screen), `onPause`/`onWaiting` its pause and buffering; the clock only runs while it really plays.
@@ -20,8 +53,6 @@ type Mode = "now" | "hide" | "leave";
 export function useViewBeacon(reelId: string) {
   const acc = useRef(0);
   const startedAt = useRef<number | null>(null);
-  const lastSent = useRef(Number.NEGATIVE_INFINITY);
-  const bestSent = useRef(0);
   const first = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const waiting = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -30,36 +61,26 @@ export function useViewBeacon(reelId: string) {
     return Math.round(ms / 100) / 10;
   }, []);
 
-  const fire = useCallback(
-    (sec: number, keepalive: boolean) => {
-      lastSent.current = Date.now();
-      bestSent.current = sec;
-      api
-        .POST("/v1/reels/{id}/views", { params: { path: { id: reelId } }, body: { watchedSec: sec }, ...(keepalive ? { keepalive: true } : {}) })
-        .catch(() => {
-          // A lost beacon costs one view at most; nothing to show the viewer.
-        });
-    },
-    [reelId],
-  );
-
   const sendRef = useRef<(mode?: Mode) => void>(() => undefined);
   const send = useCallback(
     (mode: Mode = "now") => {
       clearTimeout(waiting.current);
+      const state = stateOf(reelId);
       const sec = watchedSec();
-      if (sec < VIEW_AFTER_MS / 1000 || sec <= bestSent.current) return;
-      const wait = lastSent.current + VIEW_MIN_GAP_MS - Date.now();
-      if (wait <= 0) return fire(sec, mode !== "now");
-      if (mode === "hide") return;
+      if (sec < VIEW_AFTER_MS / 1000 || sec <= state.best) return;
+      const wait = state.last + VIEW_MIN_GAP_MS - Date.now();
+      if (wait <= 0) return deliver(reelId, sec, mode !== "now");
+      // The page is going away: nothing can wait, and the rule is kept over the seconds.
+      if (mode === "pagehide") return;
       if (mode === "leave") {
         // The component is going away, so this timer is not tracked; it sends the seconds as they stand now.
-        setTimeout(() => fire(sec, false), wait);
+        deliverWhenAllowed(reelId, sec);
         return;
       }
+      // Also when the tab is only hidden: timers still run there, so the seconds go out once the gap has passed.
       waiting.current = setTimeout(() => sendRef.current(), wait);
     },
-    [fire, watchedSec],
+    [reelId, watchedSec],
   );
   useEffect(() => {
     sendRef.current = send;
@@ -67,11 +88,11 @@ export function useViewBeacon(reelId: string) {
 
   const onPlay = useCallback(() => {
     if (startedAt.current === null) startedAt.current = Date.now();
-    if (bestSent.current === 0) {
+    if (stateOf(reelId).best === 0) {
       clearTimeout(first.current);
       first.current = setTimeout(() => sendRef.current(), Math.max(0, VIEW_AFTER_MS - acc.current));
     }
-  }, []);
+  }, [reelId]);
 
   const stopClock = useCallback(() => {
     clearTimeout(first.current);
@@ -87,7 +108,7 @@ export function useViewBeacon(reelId: string) {
   }, [send, stopClock]);
 
   useEffect(() => {
-    const onHide = () => send("hide");
+    const onHide = () => send("pagehide");
     const onVisibility = () => {
       if (document.visibilityState === "hidden") send("hide");
     };

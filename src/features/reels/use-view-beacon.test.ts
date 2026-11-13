@@ -4,11 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const post = vi.fn();
 vi.mock("@/lib/api", () => ({ api: { POST: (...a: unknown[]) => post(...a) } }));
 
-import { useViewBeacon } from "./use-view-beacon";
+import { resetViewBeacons, useViewBeacon } from "./use-view-beacon";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   vi.setSystemTime(new Date("2026-11-13T10:00:00Z"));
+  resetViewBeacons();
   post.mockReset();
   post.mockResolvedValue({ response: { status: 202 } });
 });
@@ -123,6 +124,38 @@ describe("useViewBeacon", () => {
     act(() => result.current.onPlay());
     await advance(4000);
     unmount();
+    expect(sent()).toEqual([3]);
+    await advance(4100);
+    expect(sent()).toEqual([3, 4]);
+  });
+
+  it("keeps the 5 s gap across an unmount and remount of the same reel", async () => {
+    const times: number[] = [];
+    post.mockImplementation(() => {
+      times.push(Date.now());
+      return Promise.resolve({ response: { status: 202 } });
+    });
+    const first = renderHook(() => useViewBeacon("r1"));
+    act(() => first.result.current.onPlay());
+    await advance(4000); // beacon at 3 s
+    first.unmount(); // 4 s watched: the leave send waits for the gap (until 8 s)
+    const second = renderHook(() => useViewBeacon("r1"));
+    act(() => second.result.current.onPlay());
+    await advance(3100); // t = 7.1: a fresh instance must not send 4 s after the last one
+    expect(sent()).toEqual([3]);
+    await advance(2000);
+    expect(sent()).toEqual([3, 4]);
+    times.slice(1).forEach((t, i) => expect(t - times[i]).toBeGreaterThanOrEqual(5000));
+  });
+
+  it("a hidden tab keeps the seconds that were waiting for the gap and sends them when it opens", async () => {
+    const { result } = renderHook(() => useViewBeacon("r1"));
+    act(() => result.current.onPlay());
+    await advance(4000);
+    act(() => result.current.onPause()); // 4 s, queued for t = 8
+    await advance(1000);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
     expect(sent()).toEqual([3]);
     await advance(4100);
     expect(sent()).toEqual([3, 4]);
