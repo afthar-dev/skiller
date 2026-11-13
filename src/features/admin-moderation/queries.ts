@@ -42,6 +42,13 @@ export function useDecide() {
   });
 }
 
+/** The content kind a queue row can be hidden with: a review, or the question or answer a COURSE_QA row says it is. Null when the API did not say. */
+export function hideKindOf(item: QueueItem): ContentKind | null {
+  if (item.targetType === "COURSE_REVIEW") return "review";
+  if (item.targetType === "COURSE_QA") return item.targetKind === "QUESTION" ? "question" : item.targetKind === "ANSWER" ? "answer" : null;
+  return null;
+}
+
 export type ContentKind = "review" | "question" | "answer";
 export const CONTENT_KINDS: { kind: ContentKind; label: string }[] = [
   { kind: "review", label: "Review" },
@@ -51,7 +58,10 @@ export const CONTENT_KINDS: { kind: ContentKind; label: string }[] = [
 
 /** Hide or show again a learner's review, question or answer. The reason is required either way. */
 export function useSetHidden() {
+  const queryClient = useQueryClient();
   return useMutation({
+    // The reports stay open after a hide, but the row's preview status (visible or hidden) has changed.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: moderationKeys.queue }),
     mutationFn: async ({ kind, id, hidden, reason }: { kind: ContentKind; id: string; hidden: boolean; reason: string }) => {
       const params = { path: { id } };
       const body = { reason };

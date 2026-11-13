@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AdminPage, ConfirmDialog, DataTable, PermissionGate, StatusChip, formatDateTime, humanize, useUrlFilters, type Column } from "@/features/admin-kit";
 import { REPORT_REASONS } from "@/features/reels";
-import { useDecide, useModerationQueue, useSetHidden, type Decision, type QueueItem, type TargetType } from "./queries";
+import { CONTENT_KINDS, hideKindOf, useDecide, useModerationQueue, useSetHidden, type ContentKind, type Decision, type QueueItem, type TargetType } from "./queries";
 
 export const TARGET_LABELS: Record<TargetType, string> = {
   REEL: "Reel",
@@ -18,7 +18,9 @@ export const TARGET_LABELS: Record<TargetType, string> = {
 
 const reasonLabel = (reason: string): string => (REPORT_REASONS as Record<string, string>)[reason] ?? humanize(reason);
 
-type Action = { kind: "decide"; decision: Decision; item: QueueItem } | { kind: "hide"; item: QueueItem };
+type Action = { kind: "decide"; decision: Decision; item: QueueItem } | { kind: "hide"; item: QueueItem; content: ContentKind; hidden: boolean };
+
+const kindLabel = (kind: ContentKind) => (CONTENT_KINDS.find((k) => k.kind === kind)?.label ?? kind).toLowerCase();
 
 function Preview({ item }: { item: QueueItem }) {
   return (
@@ -88,14 +90,14 @@ export function ModerationQueue() {
             <Button variant="outline" size="sm" aria-label={`Dismiss reports on ${name}`} onClick={() => setAction({ kind: "decide", decision: "dismiss", item: i })}>
               Dismiss
             </Button>
-            {i.targetType === "COURSE_REVIEW" && (
+            {hideKindOf(i) && (
               <PermissionGate permission="course.review">
-                <Button variant="outline" size="sm" aria-label={`Hide ${name}`} onClick={() => setAction({ kind: "hide", item: i })}>
-                  Hide
+                <Button variant="outline" size="sm" aria-label={`${i.preview?.status === "HIDDEN" ? "Show again" : "Hide"} ${name}`} onClick={() => setAction({ kind: "hide", item: i, content: hideKindOf(i) as ContentKind, hidden: i.preview?.status !== "HIDDEN" })}>
+                  {i.preview?.status === "HIDDEN" ? "Show again" : "Hide"}
                 </Button>
               </PermissionGate>
             )}
-            {i.targetType === "COURSE_QA" && (
+            {i.targetType === "COURSE_QA" && !hideKindOf(i) && (
               <PermissionGate permission="course.review">
                 <Button asChild variant="outline" size="sm">
                   <Link href={`/admin/content?id=${encodeURIComponent(i.targetId)}`}>Hide or show…</Link>
@@ -148,14 +150,18 @@ export function ModerationQueue() {
         <ConfirmDialog
           open
           onOpenChange={(open) => !open && setAction(null)}
-          title="Hide this review?"
-          description="It leaves the course page and the rating, with no strike. The reports stay in the queue until you decide on them."
-          confirmLabel="Hide review"
-          destructive
+          title={`${action.hidden ? "Hide" : "Show"} this ${kindLabel(action.content)}${action.hidden ? "?" : " again?"}`}
+          description={
+            action.hidden
+              ? `It leaves the course page${action.content === "review" ? " and the rating" : ""}, with no strike. The reports stay in the queue until you decide on them.`
+              : "It comes back on the course page. The reports stay in the queue until you decide on them."
+          }
+          confirmLabel={`${action.hidden ? "Hide" : "Show"} ${kindLabel(action.content)}`}
+          destructive={action.hidden}
           reason={{ label: "Reason", required: true, maxLength: 1000 }}
           onConfirm={async (reason) => {
-            await hide.mutateAsync({ kind: "review", id: action.item.targetId, hidden: true, reason: reason as string });
-            setNotice("Review hidden.");
+            await hide.mutateAsync({ kind: action.content, id: action.item.targetId, hidden: action.hidden, reason: reason as string });
+            setNotice(`${kindLabel(action.content).replace(/^./, (c) => c.toUpperCase())} ${action.hidden ? "hidden" : "shown again"}.`);
           }}
         />
       )}

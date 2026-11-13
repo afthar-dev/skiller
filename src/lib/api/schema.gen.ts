@@ -4320,6 +4320,11 @@ export interface components {
                 text: string;
                 status: string;
             } | null;
+            /**
+             * @description For COURSE_QA, whether the item is a question or an answer (they are hidden and shown again with different calls); null for every other target type or when the content is gone.
+             * @enum {string|null}
+             */
+            targetKind: "QUESTION" | "ANSWER" | null;
         };
         ModerationDecision: {
             /** @enum {string} */

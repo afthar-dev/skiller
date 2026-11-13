@@ -31,6 +31,7 @@ const item = (over: Record<string, unknown> = {}) => ({
   firstReportedAt: "2026-11-01T10:00:00.000Z",
   lastReportedAt: "2026-11-02T10:00:00.000Z",
   autoHidden: true,
+  targetKind: null,
   preview: { text: "buy now <script>alert(1)</script> **bold**", status: "HIDDEN" },
   ...over,
 });
@@ -117,6 +118,50 @@ describe("moderation queue", () => {
     await userEvent.type(dialog.getByLabelText("Reason"), "abusive");
     await userEvent.click(dialog.getByRole("button", { name: "Hide review" }));
     await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/v1/admin/reviews/{id}/hide", { params: { path: { id: "rv1" } }, body: { reason: "abusive" } }));
+  });
+
+  it("hides a question or an answer straight from its queue row, by the kind the API gives", async () => {
+    queue = [
+      item({ targetType: "COURSE_QA", targetKind: "QUESTION", targetId: "q1", preview: { text: "How?", status: "VISIBLE" }, autoHidden: false }),
+      item({ targetType: "COURSE_QA", targetKind: "ANSWER", targetId: "a1", preview: { text: "Like this", status: "VISIBLE" }, autoHidden: false }),
+    ];
+    routes({
+      "POST /v1/admin/questions/{id}/hide": () => ok({ id: "q1", hidden: true }),
+      "POST /v1/admin/answers/{id}/hide": () => ok({ id: "a1", hidden: true }),
+    });
+    renderWithClient(<ModerationQueue />);
+    await userEvent.click(await screen.findByRole("button", { name: "Hide Course Q&A q1" }));
+    let dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("heading", { name: "Hide this question?" })).toBeInTheDocument();
+    await userEvent.type(dialog.getByLabelText("Reason"), "off topic");
+    await userEvent.click(dialog.getByRole("button", { name: "Hide question" }));
+    await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/v1/admin/questions/{id}/hide", { params: { path: { id: "q1" } }, body: { reason: "off topic" } }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole("button", { name: "Hide Course Q&A a1" }));
+    dialog = within(screen.getByRole("dialog"));
+    await userEvent.type(dialog.getByLabelText("Reason"), "rude");
+    await userEvent.click(dialog.getByRole("button", { name: "Hide answer" }));
+    await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/v1/admin/answers/{id}/hide", { params: { path: { id: "a1" } }, body: { reason: "rude" } }));
+  });
+
+  it("offers Show again for a hidden item and unhides it with the same kind", async () => {
+    queue = [item({ targetType: "COURSE_QA", targetKind: "ANSWER", targetId: "a1", preview: { text: "Like this", status: "HIDDEN" } })];
+    routes({ "POST /v1/admin/answers/{id}/unhide": () => ok({ id: "a1", hidden: false }) });
+    renderWithClient(<ModerationQueue />);
+    await userEvent.click(await screen.findByRole("button", { name: "Show again Course Q&A a1" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await userEvent.type(dialog.getByLabelText("Reason"), "wrongly reported");
+    await userEvent.click(dialog.getByRole("button", { name: "Show answer" }));
+    await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/v1/admin/answers/{id}/unhide", { params: { path: { id: "a1" } }, body: { reason: "wrongly reported" } }));
+  });
+
+  it("falls back to the content page when the API does not say which kind a Q&A item is", async () => {
+    queue = [item({ targetType: "COURSE_QA", targetKind: null, targetId: "q9", preview: { text: "?", status: "VISIBLE" } })];
+    routes();
+    renderWithClient(<ModerationQueue />);
+    expect(await screen.findByRole("link", { name: "Hide or show…" })).toHaveAttribute("href", "/admin/content?id=q9");
+    expect(screen.queryByRole("button", { name: /^Hide Course/ })).not.toBeInTheDocument();
   });
 
   it("hides the Hide button without course.review", async () => {
