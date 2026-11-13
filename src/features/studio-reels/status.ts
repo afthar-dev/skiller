@@ -15,7 +15,7 @@ const FAILURE_TEXT: Record<string, string> = {
   MEDIA_FAILED: "something went wrong while preparing it. Upload it again as a new reel.",
 };
 const FAILED_FALLBACK = "The video could not be processed. Upload it again as a new reel.";
-const failureDetail = (code: string | null): string => {
+const failureDetail = (code: string | null | undefined): string => {
   const text = code ? FAILURE_TEXT[code] : undefined;
   return text ? `The video could not be processed: ${text}` : FAILED_FALLBACK;
 };

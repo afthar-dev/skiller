@@ -12,7 +12,7 @@ const notFound = vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
 });
 vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
-vi.mock("@/features/auth", () => ({ useSession: () => ({ me: null, status: "signedOut" }) }));
+vi.mock("@/features/auth", () => ({ useSession: () => ({ me: null, status: "signedOut" }), onSessionEnded: () => () => undefined }));
 vi.mock("@/features/profile/profile-actions", () => ({ ProfileActions: () => <button>Follow</button> }));
 
 import ProfilePage, { generateMetadata } from "./page";
