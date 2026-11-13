@@ -1,4 +1,5 @@
 import type { GigCardData as GigCard, GigPackage, PublicGig } from "@/features/gigs";
+import type { StudioGig } from "@/features/studio-gigs";
 
 // Fixtures for the gig tests only; nothing in the app imports this file.
 
@@ -54,3 +55,38 @@ export function card(id: string, over: Partial<GigCard> = {}): GigCard {
     ...over,
   };
 }
+
+export function studioGig(over: Partial<StudioGig> = {}): StudioGig {
+  return {
+    id: "g1",
+    sellerId: "u1",
+    slug: "logo-design",
+    title: "Logo design",
+    description: "I design logos.",
+    categoryId: "cat1",
+    tags: ["logo", "branding"],
+    status: "DRAFT",
+    coverAssetId: null,
+    galleryAssetIds: [],
+    packages: [pkg("BASIC", { name: "Basic", description: "One logo", pricePaise: "150000", deliveryDays: 3, revisions: 1, features: ["PNG", "SVG"] })],
+    faqs: [],
+    createdAt: "2026-11-01T00:00:00.000Z",
+    updatedAt: "2026-11-01T00:00:00.000Z",
+    publishedAt: null,
+    paymentNotice: NOTICE,
+    ...over,
+  };
+}
+
+/** The shape of GET /v1/subscriptions/me that the gig screens read. */
+export const gigPlan = (used: number | null, limit: number | null) => ({
+  subscriptionId: null,
+  plan: { key: "free", versionId: "v1", commissionBps: 2000 },
+  status: "ACTIVE",
+  currentPeriodEnd: null,
+  cancelAtPeriodEnd: false,
+  graceEndsAt: null,
+  scheduledPlanVersionId: null,
+  limits: { max_active_gigs: limit },
+  usage: { max_active_gigs: { used, limit, unit: "count" } },
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, BookOpen, Clapperboard, Ticket, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BookOpen, BriefcaseBusiness, Clapperboard, Ticket, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -17,10 +17,11 @@ const focusRing = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring
 
 type StudioItem = { label: string; href: string; icon: LucideIcon };
 
-/** The Studio's own navigation. Gigs join as they are built. */
+/** The Studio's own navigation. */
 export const STUDIO_NAV: StudioItem[] = [
   { label: "Courses", href: "/studio", icon: BookOpen },
   { label: "Reels", href: "/studio/reels", icon: Clapperboard },
+  { label: "Gigs", href: "/studio/gigs", icon: BriefcaseBusiness },
   { label: "Earnings", href: "/studio/earnings", icon: Wallet },
   { label: "Coupons", href: "/studio/coupons", icon: Ticket },
 ];

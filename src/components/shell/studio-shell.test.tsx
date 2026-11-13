@@ -41,6 +41,15 @@ describe("StudioShell", () => {
     expect(screen.getAllByTestId("bell").length).toBeGreaterThan(0);
   });
 
+  it("lists Gigs in the Studio navigation and keeps it current inside a gig", () => {
+    path = "/studio/gigs/g1";
+    render(<StudioShell>x</StudioShell>);
+    const link = screen.getAllByRole("link", { name: "Gigs" })[0];
+    expect(link).toHaveAttribute("href", "/studio/gigs");
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(screen.getAllByRole("link", { name: "Courses" })[0]).not.toHaveAttribute("aria-current");
+  });
+
   it("keeps Courses current inside a course", () => {
     path = "/studio/courses/c1/curriculum";
     render(<StudioShell>x</StudioShell>);
