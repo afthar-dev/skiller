@@ -36,7 +36,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { label: "Finance", href: "/admin/finance", icon: Landmark, permissions: ["finance.view"] },
       { label: "Orders", href: "/admin/orders", icon: ReceiptText, permissions: ["billing.view_any"] },
       { label: "Refunds", href: "/admin/refunds", icon: RotateCcw, permissions: ["billing.refund"] },
-      { label: "Payouts", href: "/admin/payouts", icon: Banknote, permissions: ["wallet.view_any", "payout.approve"] },
+      { label: "Payouts", href: "/admin/payouts", icon: Banknote, permissions: ["wallet.view_any"] },
       { label: "Payout accounts", href: "/admin/payout-accounts", icon: Wallet, permissions: ["wallet.view_any"] },
       { label: "Plans", href: "/admin/plans", icon: Layers, permissions: ["billing.plans.manage"] },
       { label: "Subscriptions", href: "/admin/subscriptions", icon: CreditCard, permissions: ["billing.view_any"] },

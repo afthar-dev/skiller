@@ -49,6 +49,16 @@ describe("AdminShell", () => {
     expect(within(sidebar()).queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
   });
 
+  it("shows Payouts only to a member who can read the list, not to payout.approve alone", () => {
+    permissions = ["payout.approve"];
+    const { unmount } = render(<AdminShell>x</AdminShell>);
+    expect(within(sidebar()).queryByRole("link", { name: "Payouts" })).not.toBeInTheDocument();
+    unmount();
+    permissions = ["wallet.view_any"];
+    render(<AdminShell>x</AdminShell>);
+    expect(within(sidebar()).getByRole("link", { name: "Payouts" })).toBeInTheDocument();
+  });
+
   it("marks the current page and keeps the menu in a second row for phones", () => {
     path = "/admin/users/u1";
     render(<AdminShell>x</AdminShell>);

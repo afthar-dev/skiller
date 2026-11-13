@@ -23,7 +23,7 @@ function routes(extra: Record<string, Handler> = {}) {
 }
 
 beforeEach(() => {
-  permissions = ["course.review", "moderation.review", "billing.refund", "payout.approve", "analytics.view"];
+  permissions = ["course.review", "moderation.review", "billing.refund", "payout.approve", "wallet.view_any", "analytics.view"];
   routes();
 });
 
