@@ -93,7 +93,15 @@ describe("status", () => {
     expect(statusOf({ status: "PUBLISHED", failureReason: null }).label).toBe("Published");
     expect(statusOf({ status: "LIMIT_REACHED", failureReason: null }).label).toBe("Held by daily limit");
     expect(statusOf({ status: "LIMIT_REACHED", failureReason: "POSTING_RESTRICTED" }).label).toBe("On hold");
-    expect(statusOf({ status: "FAILED", failureReason: "VIDEO_TOO_LONG" }).detail).toContain("VIDEO_TOO_LONG");
+    expect(statusOf({ status: "FAILED", failureReason: "DURATION_EXCEEDED" }).detail).toBe("The video could not be processed: it is longer than a reel can be.");
+  });
+
+  it("puts a failure code into plain words, and never shows an unknown code", () => {
+    expect(statusOf({ status: "FAILED", failureReason: "PROCESSING_ERROR" }).detail).toBe("The video could not be processed: something went wrong while preparing it. Upload it again as a new reel.");
+    expect(statusOf({ status: "FAILED", failureReason: "NO_VIDEO_STREAM" }).detail).toContain("no video");
+    for (const code of ["SOMETHING_NEW", "", null]) {
+      expect(statusOf({ status: "FAILED", failureReason: code }).detail).toBe("The video could not be processed. Upload it again as a new reel.");
+    }
   });
 });
 
@@ -161,10 +169,11 @@ describe("ReelList", () => {
   });
 
   it("shows a failed reel with the reason", async () => {
-    published = [reel("f1", { status: "FAILED", media: null, publishedAt: null, failureReason: "VIDEO_TOO_LONG", caption: "Too long" })];
+    published = [reel("f1", { status: "FAILED", media: null, publishedAt: null, failureReason: "DURATION_EXCEEDED", caption: "Too long" })];
     setup(<ReelList />);
     expect(await screen.findByText("Failed")).toBeInTheDocument();
-    expect(screen.getByText(/VIDEO_TOO_LONG/)).toBeInTheDocument();
+    expect(screen.getByText(/longer than a reel can be/)).toBeInTheDocument();
+    expect(screen.queryByText(/DURATION_EXCEEDED/)).not.toBeInTheDocument();
   });
 
   it("lists reels in every state the API returns, newest first, however they were posted", async () => {
@@ -293,6 +302,42 @@ describe("ReelEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(api.PATCH).toHaveBeenCalledWith("/v1/reels/{id}", { params: { path: { id: "r1" } }, body: { caption: "New words", commentsEnabled: false, linkedCourseId: "c1", linkedGigId: null } });
     expect(await screen.findByText("Saved")).toBeInTheDocument();
+  });
+
+  it("is clean again after saving a caption with trailing spaces", async () => {
+    byId.r1 = reel("r1", { caption: "Old" });
+    api.GET.mockImplementation(async (path: string) => {
+      if (path === "/v1/reels/{id}") return ok(byId.r1);
+      if (path === "/v1/studio/reels/{id}/analytics") return ok({ ...analytics, reelId: "r1", newFollowersScope: "creator" });
+      if (path === "/v1/studio/courses") return ok({ items: [], nextCursor: null });
+      if (path === "/v1/studio/gigs") return ok({ items: [], nextCursor: null });
+      throw new Error(path);
+    });
+    api.PATCH.mockImplementation(async () => {
+      byId.r1 = reel("r1", { caption: "New words" });
+      return ok(byId.r1);
+    });
+    setup(<ReelEditor id="r1" />);
+    const caption = await screen.findByRole("textbox", { name: "Caption" });
+    await userEvent.clear(caption);
+    await userEvent.type(caption, "New words ");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(api.PATCH).toHaveBeenCalledWith("/v1/reels/{id}", expect.objectContaining({ body: expect.objectContaining({ caption: "New words" }) }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
+  it("does not offer Save for a change that is only trailing spaces", async () => {
+    byId.r1 = reel("r1", { caption: "Same" });
+    api.GET.mockImplementation(async (path: string) => {
+      if (path === "/v1/reels/{id}") return ok(byId.r1);
+      if (path === "/v1/studio/reels/{id}/analytics") return ok({ ...analytics, reelId: "r1", newFollowersScope: "creator" });
+      return ok({ items: [], nextCursor: null });
+    });
+    setup(<ReelEditor id="r1" />);
+    const caption = await screen.findByRole("textbox", { name: "Caption" });
+    await userEvent.type(caption, "  ");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
   it("offers Publish for a held reel and no edit form for a failed one", async () => {

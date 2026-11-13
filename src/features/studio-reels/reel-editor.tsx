@@ -23,7 +23,7 @@ function EditForm({ reel }: { reel: StudioReel }) {
   const [commentsOn, setCommentsOn] = useState(reel.commentsEnabled);
   const [link, setLink] = useState<LinkValue>(linkValueOf(reel));
   const [saved, setSaved] = useState(false);
-  const dirty = caption !== reel.caption || commentsOn !== reel.commentsEnabled || link !== linkValueOf(reel);
+  const dirty = caption.trim() !== reel.caption || commentsOn !== reel.commentsEnabled || link !== linkValueOf(reel);
 
   return (
     <form
