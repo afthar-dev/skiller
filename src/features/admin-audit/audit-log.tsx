@@ -42,14 +42,14 @@ const COLUMNS: Column<AuditEntry>[] = [
   },
 ];
 
-/** `/admin/audit`: what staff and the system changed, newest first, filtered by actor, target type and target id. Filters and page live in the url. */
+/** `/admin/audit`: what staff and the system changed, newest first, filtered by actor, target, action and date range (IST days). Filters and page live in the url. */
 export function AuditLog() {
-  const url = useUrlFilters(["actorId", "targetType", "targetId"] as const);
+  const url = useUrlFilters(["actorId", "targetType", "targetId", "action", "from", "to"] as const);
   const query = useAudit(url.values, url.cursor);
   return (
     <AdminPage title="Audit log" description="Every change made by staff or the system, newest first. The details are the recorded state before and after, as text.">
       <form
-        key={`${url.values.actorId}|${url.values.targetType}|${url.values.targetId}`}
+        key={Object.values(url.values).join("|")}
         role="search"
         aria-label="Filter the audit log"
         className="flex flex-wrap items-end gap-3"
@@ -57,7 +57,7 @@ export function AuditLog() {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           const get = (name: string) => String(data.get(name) ?? "").trim();
-          url.set({ actorId: get("actorId"), targetType: get("targetType"), targetId: get("targetId") });
+          url.set({ actorId: get("actorId"), targetType: get("targetType"), targetId: get("targetId"), action: get("action"), from: get("from"), to: get("to") });
         }}
       >
         {(
@@ -65,13 +65,16 @@ export function AuditLog() {
             ["actorId", "Actor id", "w-56"],
             ["targetType", "Target type", "w-44"],
             ["targetId", "Target id", "w-56"],
+            ["action", "Action", "w-48"],
+            ["from", "From", "w-40"],
+            ["to", "To", "w-40"],
           ] as const
         ).map(([name, label, width]) => (
           <div key={name} className="flex flex-col gap-1">
             <label htmlFor={`audit-${name}`} className="text-sm font-medium">
               {label}
             </label>
-            <Input id={`audit-${name}`} name={name} defaultValue={url.values[name]} className={width} maxLength={100} />
+            <Input id={`audit-${name}`} name={name} type={name === "from" || name === "to" ? "date" : "text"} defaultValue={url.values[name]} className={width} maxLength={100} />
           </div>
         ))}
         <Button type="submit">Filter</Button>

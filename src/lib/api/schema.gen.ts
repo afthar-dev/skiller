@@ -213,7 +213,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Audit log, newest first */
+        /** Audit log, newest first. Filter by actor, target, exact action, and an inclusive range of IST days (`from`, `to`, YYYY-MM-DD) */
         get: operations["Audit_list"];
         put?: never;
         post?: never;
@@ -5074,6 +5074,9 @@ export interface operations {
                 targetType?: string;
                 targetId?: string;
                 actorId?: string;
+                action?: string;
+                from?: string;
+                to?: string;
             };
             header?: never;
             path?: never;

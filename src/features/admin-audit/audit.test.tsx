@@ -72,6 +72,29 @@ describe("audit log", () => {
     expect(push).toHaveBeenCalledWith("/admin/audit?targetType=role&targetId=r1");
   });
 
+  it("filters by action and date range: from the url to the API, and from the form back to the url", async () => {
+    url = "/admin/audit?action=user.suspend&from=2026-11-01&to=2026-11-05";
+    renderWithClient(<AuditLog />);
+    await screen.findByText("role.update");
+    expect(api.GET).toHaveBeenCalledWith("/v1/admin/audit", { params: { query: { action: "user.suspend", from: "2026-11-01", to: "2026-11-05" } } });
+    expect(screen.getByLabelText("Action")).toHaveValue("user.suspend");
+    expect(screen.getByLabelText("From")).toHaveValue("2026-11-01");
+    expect(screen.getByLabelText("To")).toHaveValue("2026-11-05");
+
+    const to = screen.getByLabelText("To");
+    await userEvent.clear(to);
+    await userEvent.type(to, "2026-11-09");
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(push).toHaveBeenCalledWith("/admin/audit?action=user.suspend&from=2026-11-01&to=2026-11-09");
+  });
+
+  it("shows an error with a retry, not rows, when the API refuses the range", async () => {
+    url = "/admin/audit?from=2026-11-09&to=2026-11-01";
+    routes({ "GET /v1/admin/audit": () => fail(400, "VALIDATION_FAILED", { fields: { from: ["from must not be after to"] } }, "from must not be after to") });
+    renderWithClient(<AuditLog />);
+    expect(await screen.findByRole("button", { name: /try again|retry/i })).toBeInTheDocument();
+  });
+
   it("offers to clear filters when they match nothing", async () => {
     url = "/admin/audit?actorId=nobody";
     routes({ "GET /v1/admin/audit": () => ok({ items: [], nextCursor: null }) });

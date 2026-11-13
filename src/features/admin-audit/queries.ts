@@ -7,8 +7,8 @@ import type { components } from "@/lib/api";
 export type AuditEntry = components["schemas"]["AuditEntry"];
 export type DeadEvent = components["schemas"]["OutboxDeadEvent"];
 
-/** What the API can filter the audit log by. (It has no action or date filter.) */
-export type AuditFilters = { actorId: string; targetType: string; targetId: string };
+/** What the API filters the audit log by: actor, target, exact action, and an inclusive range of IST days (YYYY-MM-DD). */
+export type AuditFilters = { actorId: string; targetType: string; targetId: string; action: string; from: string; to: string };
 
 export function useAudit(filters: AuditFilters, cursor: string) {
   return useQuery({
@@ -16,7 +16,7 @@ export function useAudit(filters: AuditFilters, cursor: string) {
     queryFn: async () =>
       unwrap(
         await api.GET("/v1/admin/audit", {
-          params: { query: { ...(cursor ? { cursor } : {}), ...(filters.actorId ? { actorId: filters.actorId } : {}), ...(filters.targetType ? { targetType: filters.targetType } : {}), ...(filters.targetId ? { targetId: filters.targetId } : {}) } },
+          params: { query: { ...(cursor ? { cursor } : {}), ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== "")) } },
         }),
       ),
   });
