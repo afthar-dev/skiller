@@ -2,6 +2,7 @@
 
 import { Eye, Film } from "lucide-react";
 import Link from "next/link";
+import { useSession } from "@/features/auth";
 import { Empty, ErrorState, Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { isReelHidden, isReelUnavailable, useAvailability } from "./availability";
@@ -90,6 +91,22 @@ export function ReelSearchResults({ q }: { q: string }) {
   return <ReelGrid list={list} empty={{ title: "No reels match", hint: "Try different words or a hashtag." }} />;
 }
 
+/**
+ * A hashtag page starts from the server-rendered public copy. Until the session is known that copy might be shown to a member who blocked
+ * some of its creators, so it stays in the page (crawlers and the first byte need it) but out of sight, reach and the reading order.
+ */
 export function HashtagReelGrid({ tag, sort, initial }: { tag: string; sort: HashtagSort; initial: ReelPage }) {
-  return <ReelGrid list={useHashtagReels(tag, sort, initial)} empty={{ title: "No reels yet", hint: "Reels with this hashtag appear here." }} />;
+  const loading = useSession().status === "loading";
+  const grid = <ReelGrid list={useHashtagReels(tag, sort, initial)} empty={{ title: "No reels yet", hint: "Reels with this hashtag appear here." }} />;
+  if (!loading) return grid;
+  return (
+    <div className="relative">
+      <div aria-busy="true" aria-hidden="true" className="invisible">
+        {grid}
+      </div>
+      <div className="absolute inset-0">
+        <Loading label="Loading reels" />
+      </div>
+    </div>
+  );
 }

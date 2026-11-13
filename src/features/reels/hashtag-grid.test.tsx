@@ -35,6 +35,25 @@ describe("a hashtag's reels", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it("while the session is being restored shows nothing visible, but keeps the server-rendered tiles in the page for crawlers", () => {
+    status = "loading";
+    const { container } = wrap();
+    // Nothing a person could see, read out or focus: the public copy may hold creators this member blocked.
+    expect(screen.queryAllByRole("link", { name: /Watch reel/ })).toHaveLength(0);
+    const hidden = container.querySelector("[aria-busy=true]");
+    expect(hidden).toHaveAttribute("aria-hidden", "true");
+    expect(hidden).toHaveClass("invisible");
+    expect(hidden!.querySelectorAll("a")).toHaveLength(2);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("once the session turns out signed out, the public tiles show", () => {
+    status = "signedOut";
+    const { container } = wrap();
+    expect(container.querySelector("[aria-busy]")).toBeNull();
+    expect(hrefs()).toEqual(["/reels/public-a", "/reels/blocked-b"]);
+  });
+
   it("asks for a signed-in member's own list: the public page still holds creators they blocked", async () => {
     status = "signedIn";
     get.mockResolvedValue({ data: { items: [reel("public-a")], nextCursor: null }, response: { status: 200 } });
