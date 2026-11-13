@@ -175,7 +175,7 @@ export function ReelFeed({ kind, first: publicFirst }: { kind: FeedKind; first?:
       role="feed"
       aria-label={kind === "following" ? "Reels from people you follow" : "Reels for you"}
       aria-busy={isFetchingNextPage}
-      className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain bg-black md:bg-background"
+      className="absolute inset-0 snap-y snap-mandatory overflow-y-auto overscroll-contain bg-black md:bg-background"
     >
       {reels.map((reel, i) => (
         <ReelSlide

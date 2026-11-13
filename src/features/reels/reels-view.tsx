@@ -34,7 +34,7 @@ export function ReelsView({ kind, first }: { kind: FeedKind; first?: Reel }) {
           );
         })}
       </nav>
-      <div className="min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1">
         {/* Keyed by the feed, so switching tabs starts that feed's own list. */}
         <ReelFeed key={kind} kind={kind} first={first} />
       </div>
