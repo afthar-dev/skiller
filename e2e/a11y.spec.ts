@@ -4,7 +4,7 @@ import { fakeCheckout } from "./support/fake-checkout";
 import { signUpTo } from "./support/learner";
 import { urls } from "./support/ports";
 import { seedPublishedCourse } from "./support/seed-course";
-import { codeAfter, enterCode, expect, mailCount, newMember, test, trackToken, uniqueEmail } from "./support/test";
+import { codeAfter, enterCode, expect, mailCount, newMember, quietNetwork, test, trackToken, uniqueEmail } from "./support/test";
 
 // Contrast is measured on settled pixels (no entrance animations), in each colour scheme in turn.
 test.use({ reducedMotion: "reduce" });
@@ -55,10 +55,11 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await seriousIssues(page)).toEqual([]);
 
+      const settled = quietNetwork(page);
       for (const path of ["/settings", "/settings/profile", "/settings/sessions", "/settings/notifications", "/settings/privacy", "/settings/creator"]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-        await page.waitForLoadState("networkidle");
+        await settled();
         expect(await seriousIssues(page), path).toEqual([]);
       }
     });

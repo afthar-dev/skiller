@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { test as base, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, expect, type Browser, type BrowserContext, type Page, type Request } from "@playwright/test";
 import { codeAfter, mailCount, uniqueEmail } from "./mail";
 
 export { codeAfter, expect, mailCount, uniqueEmail };
@@ -66,6 +66,33 @@ export async function openAccountMenu(page: Page) {
 export async function signOutFromMenu(page: Page) {
   await openAccountMenu(page);
   await page.getByRole("menuitem", { name: "Sign out" }).click();
+}
+
+/**
+ * "Network idle" for a signed-in page. Playwright's own `networkidle` never comes there: every member page keeps the live message stream
+ * open on purpose. Call this once the page exists; the returned function waits until nothing but that stream has been in flight for 500 ms.
+ */
+export function quietNetwork(page: Page): () => Promise<void> {
+  const open = new Set<Request>();
+  page.on("request", (r) => {
+    if (!r.url().endsWith("/v1/conversations/stream")) open.add(r);
+  });
+  const done = (r: Request) => void open.delete(r);
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  // A fetch the old page left running when it was replaced may never report an end; it is no longer the new page's business.
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) open.clear();
+  });
+  return async () => {
+    let quietSince = Date.now();
+    const deadline = Date.now() + 20_000;
+    while (Date.now() - quietSince < 500) {
+      if (Date.now() > deadline) throw new Error(`The page's requests did not settle. Still open: ${[...open].map((r) => r.url()).join(", ")}`);
+      if (open.size > 0) quietSince = Date.now();
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  };
 }
 
 /** The bearer token the app is using, read off its own API calls, so a test can call the API as that member. */

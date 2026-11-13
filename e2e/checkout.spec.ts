@@ -5,7 +5,7 @@ import { fakeRazorpay } from "./support/fake-razorpay";
 import { signUpTo } from "./support/learner";
 import { urls } from "./support/ports";
 import { seedPublishedCourse } from "./support/seed-course";
-import { expect, newDevice, test, trackToken } from "./support/test";
+import { expect, newDevice, quietNetwork, test, trackToken } from "./support/test";
 
 /** What the signed-in member's own API calls say, read with the bearer token the app is using. */
 async function asMember(page: Page, token: () => string, path: string) {
@@ -217,6 +217,7 @@ test("refund within 7 days removes access and revokes the certificate", async ({
   await fakeCheckout(page);
   await signUpTo(page, `/courses/${course.slug}`, "Refunded Learner");
   const token = trackToken(page);
+  const settled = quietNetwork(page);
   await openSheet(page);
   await payButton(page).click();
   await expect(page.getByRole("heading", { name: "Payment received" })).toBeVisible({ timeout: 30_000 });
@@ -262,7 +263,7 @@ test("refund within 7 days removes access and revokes the certificate", async ({
   await expect(page.getByText("You don't have access to this lesson")).toBeVisible();
   await page.goto("/learning");
   await expect(page.getByRole("heading", { name: "My learning" })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await settled();
   await expect(page.getByRole("link", { name: course.title })).toHaveCount(0);
 
   const visitor = await newDevice(browser, page.viewportSize() ?? { width: 1280, height: 800 });
