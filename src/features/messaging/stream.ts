@@ -51,13 +51,21 @@ export type OpenStreamOptions = {
   url: string;
   /** The access token held right now, or null. */
   getToken: () => string | null;
-  /** Gets a fresh access token (the single-flight refresh). Null means the session is gone: the stream stops for good. */
+  /**
+   * Gets a fresh access token (the single-flight refresh). Null means the session is gone: the stream stops for good. A throw (network, 5xx, a
+   * lost cross-tab race) is only a failed connection: the stream backs off and tries again.
+   */
   refreshToken: () => Promise<string | null>;
   onEvent: (event: MessageStreamEvent) => void;
   onStatus?: (status: StreamStatus) => void;
   signal?: AbortSignal;
   /** No bytes at all (not even the 25 s heartbeat) for this long means the connection is dead. */
   idleMs?: number;
+  /** A connection that closes sooner than this after opening does not reset the back-off (a tab evicted and reconnecting in a loop). */
+  minLiveMs?: number;
+  now?: () => number;
+  /** The loop ended by itself (the session is gone, or another tab replaced this stream), not through the closer. */
+  onEnd?: () => void;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 };
@@ -77,15 +85,16 @@ const defaultSleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", done);
   });
 
-type End = "expired" | "revoked" | "closed";
+type End = "expired" | "revoked" | "replaced" | "closed";
 
 /**
  * Opens the stream and keeps it open: `expired`/`revoked` refresh the token and reconnect at once; a failed or dropped connection waits 1, 2,
- * 4, 8, 16, then 30 seconds before trying again (reset by a connection that worked). When the session is gone (refresh says so) it stops.
+ * 4, 8, 16, then 30 seconds before trying again (reset by a connection that stayed up for a while). A refresh that throws counts as a failed
+ * connection. When the session is gone (refresh says null) or the server says `replaced` (another tab took the slot) it stops for good.
  * Returns the closer; closing aborts the request and ends the loop.
  */
 export function openMessageStream(options: OpenStreamOptions): () => void {
-  const { url, getToken, refreshToken, onEvent, onStatus, idleMs = 70_000, fetchImpl, sleep = defaultSleep } = options;
+  const { url, getToken, refreshToken, onEvent, onStatus, idleMs = 70_000, minLiveMs = 30_000, now = Date.now, fetchImpl, sleep = defaultSleep } = options;
   const outer = new AbortController();
   const stop = () => outer.abort();
   options.signal?.addEventListener("abort", stop);
@@ -106,7 +115,7 @@ export function openMessageStream(options: OpenStreamOptions): () => void {
         } catch {
           // A frame that is not JSON is not ours; skip it.
         }
-      } else if (frame.event === "expired" || frame.event === "revoked") end = frame.event;
+      } else if (frame.event === "expired" || frame.event === "revoked" || frame.event === "replaced") end = frame.event;
     });
     const reader = response.body!.getReader();
     signal.addEventListener("abort", () => void reader.cancel().catch(() => undefined));
@@ -122,50 +131,74 @@ export function openMessageStream(options: OpenStreamOptions): () => void {
     }
   }
 
+  /** The refreshed token, null when the session is gone, or "failed" when the refresh itself did not work (try again later). */
+  async function refresh(): Promise<string | null | "failed"> {
+    try {
+      return await refreshToken();
+    } catch {
+      return "failed";
+    }
+  }
+
   async function run(): Promise<void> {
     const doFetch = fetchImpl ?? ((input: string, init?: RequestInit) => globalThis.fetch(input, init));
     let failures = 0;
     let authFailures = 0;
     while (!outer.signal.aborted) {
       let token = getToken();
+      let retryLater = false;
+      let upSince: number | null = null;
       if (!token) {
-        token = await refreshToken().catch(() => null);
-        if (!token) return;
+        const fresh = await refresh();
+        if (fresh === null) return;
+        if (fresh === "failed") retryLater = true;
+        else token = fresh;
       }
-      report("connecting");
-      const connection = new AbortController();
-      const abortConnection = () => connection.abort();
-      outer.signal.addEventListener("abort", abortConnection);
-      let idle: ReturnType<typeof setTimeout> | undefined;
-      const ping = () => {
-        clearTimeout(idle);
-        idle = setTimeout(abortConnection, idleMs);
-      };
-      try {
-        const response = await doFetch(url, { headers: { authorization: `Bearer ${token}`, accept: "text/event-stream" }, cache: "no-store", signal: connection.signal });
-        if (response.status === 401) {
-          const fresh = await refreshToken().catch(() => null);
-          if (!fresh) return;
-          if (++authFailures > 1) await sleep(backoffFor(failures++), outer.signal);
-          continue;
+      if (!retryLater) {
+        report("connecting");
+        const connection = new AbortController();
+        const abortConnection = () => connection.abort();
+        outer.signal.addEventListener("abort", abortConnection);
+        let idle: ReturnType<typeof setTimeout> | undefined;
+        const ping = () => {
+          clearTimeout(idle);
+          idle = setTimeout(abortConnection, idleMs);
+        };
+        try {
+          ping(); // the wait for response headers is covered too: a black-holed connection is dropped like a silent one
+          const response = await doFetch(url, { headers: { authorization: `Bearer ${token}`, accept: "text/event-stream" }, cache: "no-store", signal: connection.signal });
+          if (response.status === 401) {
+            const fresh = await refresh();
+            if (fresh === null) return;
+            if (fresh === "failed") retryLater = true;
+            else {
+              if (++authFailures > 1) await sleep(backoffFor(failures++), outer.signal);
+              continue;
+            }
+          } else {
+            if (!response.ok || !response.body) throw new Error(`stream ${response.status}`);
+            authFailures = 0;
+            upSince = now();
+            report("live");
+            ping();
+            const end = await read(response, connection.signal, ping);
+            if (upSince !== null && now() - upSince >= minLiveMs) failures = 0;
+            if (end === "replaced") return; // another tab holds the stream now: stay off in this one (the thread polls)
+            if (end === "expired" || end === "revoked") {
+              const fresh = await refresh();
+              if (fresh === null) return; // signed out (or revoked for good): do not reconnect
+              if (fresh !== "failed") continue;
+              retryLater = true;
+            }
+            if (outer.signal.aborted) return;
+          }
+        } catch {
+          if (outer.signal.aborted) return;
+          if (upSince !== null && now() - upSince >= minLiveMs) failures = 0;
+        } finally {
+          clearTimeout(idle);
+          outer.signal.removeEventListener("abort", abortConnection);
         }
-        if (!response.ok || !response.body) throw new Error(`stream ${response.status}`);
-        authFailures = 0;
-        failures = 0;
-        report("live");
-        ping();
-        const end = await read(response, connection.signal, ping);
-        if (end === "expired" || end === "revoked") {
-          const fresh = await refreshToken().catch(() => null);
-          if (!fresh) return; // signed out (or revoked for good): do not reconnect
-          continue;
-        }
-        if (outer.signal.aborted) return;
-      } catch {
-        if (outer.signal.aborted) return;
-      } finally {
-        clearTimeout(idle);
-        outer.signal.removeEventListener("abort", abortConnection);
       }
       // Dropped or failed: tell the thread to poll, wait, try again.
       report("down");
@@ -176,6 +209,7 @@ export function openMessageStream(options: OpenStreamOptions): () => void {
   void run().finally(() => {
     options.signal?.removeEventListener("abort", stop);
     report("stopped");
+    if (!outer.signal.aborted) options.onEnd?.();
   });
   return stop;
 }

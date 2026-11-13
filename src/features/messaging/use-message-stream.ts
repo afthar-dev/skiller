@@ -23,12 +23,17 @@ export function startMessageStream(queryClient: QueryClient, myUserId: string | 
     void queryClient.invalidateQueries({ queryKey: ["messaging", "conversations"] });
     if (event.message.senderId !== myUserId) void queryClient.invalidateQueries({ queryKey: messagingKeys.unread });
   };
-  closeCurrent = openMessageStream({
+  const mine: { close?: () => void } = {};
+  mine.close = closeCurrent = openMessageStream({
     url: `${env.apiUrl}/v1/conversations/stream`,
     getToken: getAccessToken,
     refreshToken: refreshSession,
     onEvent,
     onStatus: setStreamStatus,
+    // The loop ended by itself (the session is gone, or another tab took the stream): a later start may open a new one.
+    onEnd: () => {
+      if (closeCurrent === mine.close) closeCurrent = null;
+    },
   });
 }
 

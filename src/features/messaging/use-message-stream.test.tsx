@@ -17,7 +17,7 @@ vi.mock("@/features/auth", () => ({
 }));
 
 import "./session-reset";
-import { MessagingLive, stopMessageStream } from "./use-message-stream";
+import { MessagingLive, startMessageStream, stopMessageStream } from "./use-message-stream";
 import { UnreadBadge } from "./unread-badge";
 import { getStreamStatus, getThread, resetMessaging } from "./store";
 import { message, ok, renderWithClient } from "./test-support";
@@ -74,6 +74,16 @@ describe("the tab's message stream", () => {
     unmount();
     expect(aborts).toBe(1);
     await waitFor(() => expect(getStreamStatus()).toBe("stopped"));
+  });
+
+  it("a stream that ends by itself (another tab replaced it) can be started again later", async () => {
+    const { client } = renderWithClient(<MessagingLive />);
+    await waitFor(() => expect(getStreamStatus()).toBe("live"));
+    act(() => push("event: replaced\ndata: {}\n\n"));
+    await waitFor(() => expect(getStreamStatus()).toBe("stopped"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    act(() => startMessageStream(client, "u-me"));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 
   it("does not open a stream for someone who is signed out", () => {

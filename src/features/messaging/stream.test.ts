@@ -65,7 +65,9 @@ describe("openMessageStream", () => {
     });
   };
 
-  const open = (extra: { signal?: AbortSignal; idleMs?: number } = {}) =>
+  // Every reading of the clock is 40 s later than the last, so a connection counts as long-lived unless a test pins the clock.
+  let tick = 0;
+  const open = (extra: { signal?: AbortSignal; idleMs?: number; now?: () => number; onEnd?: () => void } = {}) =>
     openMessageStream({
       url: "http://api.test/v1/conversations/stream",
       getToken: () => token,
@@ -74,6 +76,7 @@ describe("openMessageStream", () => {
       onStatus: (s) => statuses.push(s),
       fetchImpl: fetchMock as unknown as typeof fetch,
       sleep,
+      now: () => (tick += 40_000),
       ...extra,
     });
   const authOf = (call: number) => new Headers((fetchMock.mock.calls[call] as [string, RequestInit])[1].headers).get("authorization");
@@ -85,6 +88,7 @@ describe("openMessageStream", () => {
     sleeps.length = 0;
     refresh.mockReset();
     fetchMock = vi.fn();
+    tick = 0;
   });
   afterEach(() => vi.useRealTimers());
 
@@ -178,6 +182,75 @@ describe("openMessageStream", () => {
     expect(seen?.aborted).toBe(true);
     await vi.waitFor(() => expect(statuses[statuses.length - 1]).toBe("stopped"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("a refresh that throws on `expired` is a failed connection: it backs off and reconnects, it does not stop", async () => {
+    refresh.mockRejectedValueOnce(new TypeError("network")).mockImplementation(async () => (token = "t2"));
+    const hold = new AbortController();
+    fetchMock.mockResolvedValueOnce(sseResponse([frame("expired", {})])).mockResolvedValueOnce(sseResponse([frame("message", msg("m2"))], hold.signal));
+    const onEnd = vi.fn();
+    const close = open({ onEnd });
+    await vi.waitFor(() => expect(events.map((e) => e.message.id)).toEqual(["m2"]));
+    expect(sleeps[0]).toBe(1000);
+    expect(statuses).toContain("down");
+    expect(onEnd).not.toHaveBeenCalled();
+    close();
+    hold.abort();
+  });
+
+  it("a refresh that throws after a 401, or when there is no token, is retried after a back-off", async () => {
+    token = null;
+    refresh.mockRejectedValueOnce(new TypeError("network")).mockImplementation(async () => (token = "t2"));
+    const hold = new AbortController();
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 401 })).mockResolvedValueOnce(sseResponse([frame("message", msg("m3"))], hold.signal));
+    const close = open();
+    await vi.waitFor(() => expect(events.map((e) => e.message.id)).toEqual(["m3"]));
+    expect(sleeps).toEqual([1000]);
+    close();
+    hold.abort();
+  });
+
+  it("a refresh that says the session is gone ends the stream and tells the owner", async () => {
+    refresh.mockResolvedValue(null);
+    fetchMock.mockResolvedValueOnce(sseResponse([frame("expired", {})]));
+    const onEnd = vi.fn();
+    open({ onEnd });
+    await vi.waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    expect(statuses[statuses.length - 1]).toBe("stopped");
+  });
+
+  it("`replaced` (another tab took the slot) stops this tab's stream for good: no reconnect, no refresh", async () => {
+    fetchMock.mockResolvedValueOnce(sseResponse([frame("replaced", {})]));
+    const onEnd = vi.fn();
+    open({ onEnd });
+    await vi.waitFor(() => expect(statuses[statuses.length - 1]).toBe("stopped"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("connections that close within seconds do not reset the back-off", async () => {
+    fetchMock.mockImplementation(async () => sseResponse([": connected\n\n"])); // opens, then closes at once
+    const ctl = new AbortController();
+    open({ signal: ctl.signal, now: () => 0 });
+    await vi.waitFor(() => expect(sleeps.length).toBeGreaterThanOrEqual(4));
+    ctl.abort();
+    expect(sleeps.slice(0, 4)).toEqual([1000, 2000, 4000, 8000]);
+  });
+
+  it("the idle watchdog also covers the wait for response headers", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const hold = new AbortController();
+    fetchMock
+      .mockImplementationOnce((_u: string, init: RequestInit) => new Promise((_resolve, reject) => (init.signal as AbortSignal).addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))))
+      .mockResolvedValue(sseResponse([], hold.signal));
+    const close = open({ idleMs: 60_000 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(statuses).toEqual(["connecting"]);
+    await vi.advanceTimersByTimeAsync(60_001);
+    expect(statuses).toContain("down");
+    close();
+    hold.abort();
   });
 
   it("treats a stream that goes silent for too long as dropped", async () => {
