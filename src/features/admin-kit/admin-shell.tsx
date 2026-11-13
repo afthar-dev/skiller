@@ -79,7 +79,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden">
         <div className="flex h-14 items-center justify-between px-4">
-          <Link href="/admin" aria-label="Skiller Admin" className={cn("flex items-center gap-2 rounded-md", focusRing)}>
+          <Link href="/admin" className={cn("flex items-center gap-2 rounded-md", focusRing)}>
             <Logo size="sm" />
             <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Admin</span>
           </Link>
