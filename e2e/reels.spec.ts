@@ -42,9 +42,9 @@ async function expectPublishedInStudio(page: Page, caption: string) {
  */
 async function bringToScreen(page: Page, reelId: string): Promise<Locator> {
   await page.goto("/reels");
-  const slide = page.locator(`section[data-reel-id="${reelId}"]`);
+  const slide = page.locator(`article[data-reel-id="${reelId}"]`);
   await expect(page.getByRole("feed")).toBeVisible();
-  await expect(page.locator("section[data-reel-id]").first()).toBeVisible();
+  await expect(page.locator("article[data-reel-id]").first()).toBeVisible();
   for (let i = 0; i < 80 && (await slide.count()) === 0; i++) {
     await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(250);
@@ -124,7 +124,7 @@ test("a viewer finds it in For you, watches, likes, saves, comments and replies;
       await expect(creatorPage.getByText("New comment on your reel")).toBeVisible();
 
       await creatorPage.goto(`/reels/${s.reelId}`);
-      const mine = creatorPage.locator(`section[data-reel-id="${s.reelId}"]`);
+      const mine = creatorPage.locator(`article[data-reel-id="${s.reelId}"]`);
       await expect(mine).toBeVisible();
       await mine.getByRole("button", { name: /^Comments, / }).click();
       const panel = creatorPage.getByRole("dialog", { name: /Comments/ });
@@ -167,7 +167,7 @@ test("a viewer reports a reel, then blocks its creator and the reel vanishes", a
     const blocked = viewer.waitForResponse((r) => r.url().includes("/v1/blocks/") && r.request().method() === "PUT");
     await viewer.getByRole("dialog").getByRole("button", { name: "Block", exact: true }).click();
     expect((await blocked).ok(), "the block is saved").toBe(true);
-    await expect(viewer.locator(`section[data-reel-id="${s.reelId}"]`)).toHaveCount(0);
+    await expect(viewer.locator(`article[data-reel-id="${s.reelId}"]`)).toHaveCount(0);
 
     // After a reload it does not come back, in the feed or on the hashtag page.
     await viewer.goto(`/hashtags/${s.tag}`);
@@ -177,7 +177,7 @@ test("a viewer reports a reel, then blocks its creator and the reel vanishes", a
     // The feed has loaded: it lists reels, or (when this creator's was the only one) says there are none.
     await expect(viewer.getByRole("feed").or(viewer.getByText("No reels yet"))).toBeVisible();
     await viewer.waitForTimeout(1_500);
-    await expect(viewer.locator(`section[data-reel-id="${s.reelId}"]`)).toHaveCount(0);
+    await expect(viewer.locator(`article[data-reel-id="${s.reelId}"]`)).toHaveCount(0);
   } finally {
     await context.close();
   }
