@@ -13,6 +13,8 @@ export function loadRazorpay(): Promise<RazorpayConstructor> {
     const script = document.createElement("script");
     script.src = SRC;
     script.async = true;
+    const nonce = document.querySelector<HTMLMetaElement>('meta[name="csp-nonce"]')?.content;
+    if (nonce) script.nonce = nonce;
     script.onload = () => {
       const ctor = (window as unknown as { Razorpay?: RazorpayConstructor }).Razorpay;
       if (ctor) resolve(ctor);

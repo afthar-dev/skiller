@@ -1,17 +1,26 @@
 import type { NextConfig } from "next";
+import { validateEnv } from "./src/env";
 import { legacyRedirects } from "./src/lib/redirects";
+import { securityHeaders } from "./src/lib/security/headers";
+
+// Fails the build (and the start) naming the variable that is missing or wrong.
+validateEnv(process.env);
 
 const nextConfig: NextConfig = {
   // e2e builds go to their own folder so they never overwrite a normal build.
   // Always defined, so ordinary builds fold the test hook away entirely.
   env: { NEXT_PUBLIC_E2E_HOOKS: process.env.NEXT_PUBLIC_E2E_HOOKS ?? "" },
   distDir: process.env.E2E_DIST_DIR || ".next",
+  poweredByHeader: false,
   /* config options here */
   // Streamed shells can turn notFound() into a 200, so these stay off: real 404s matter.
   cacheComponents: false,
   partialPrefetching: false,
   async redirects() {
     return [...legacyRedirects];
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "production") }];
   },
   turbopack: {
     rules: {

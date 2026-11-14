@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { env } from "@/lib/env";
+import { getNonce } from "@/lib/security/nonce";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -30,13 +31,16 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Reading the nonce renders every page per request, which the nonce-based policy needs: a prerendered page has no nonce on its scripts.
+  const nonce = await getNonce();
   return (
     <html lang="en" suppressHydrationWarning className={`${cabinet.variable} ${satoshi.variable} h-full`}>
+      <head>{nonce && <meta name="csp-nonce" content={nonce} />}</head>
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>
       </body>

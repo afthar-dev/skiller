@@ -65,6 +65,11 @@ const webEnv: NodeJS.ProcessEnv = {
   // Only this build exposes the test hook for the step-up flow; ordinary builds never set it.
   NEXT_PUBLIC_E2E_HOOKS: "1",
   SSR_SHARED_SECRET: ssrSecret,
+  // The policy is enforced here, as in production, and allows the hosts production would: the public bucket and the playback
+  // host (images and video) and the bucket's endpoint (multipart uploads).
+  CSP_MODE: "enforce",
+  CSP_MEDIA_ORIGINS: `http://localhost:${ports.minio},http://localhost:8787`,
+  CSP_STORAGE_ORIGINS: `http://localhost:${ports.minio}`,
   E2E_DIST_DIR: ".next-e2e",
 };
 

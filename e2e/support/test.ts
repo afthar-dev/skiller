@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { test as base, expect, type Browser, type BrowserContext, type Page, type Request } from "@playwright/test";
+import { violations, watchCsp } from "./csp";
 import { codeAfter, mailCount, uniqueEmail } from "./mail";
 
 export { codeAfter, expect, mailCount, uniqueEmail };
@@ -14,10 +15,25 @@ export function randomIp(): string {
 }
 
 export async function newDevice(browser: Browser, viewport: { width: number; height: number }): Promise<BrowserContext> {
-  return browser.newContext({ viewport, extraHTTPHeaders: { "x-forwarded-for": randomIp() } });
+  return watchCsp(await browser.newContext({ viewport, extraHTTPHeaders: { "x-forwarded-for": randomIp() } }));
 }
 
-export const test = base.extend({
+export const test = base.extend<{ cspGuard: void }>({
+  /**
+   * Every spec imports this `test`, so every test runs with the policy watched: any securitypolicyviolation in any page, frame or
+   * extra browser context fails it. Contexts a spec opens straight from `browser` are watched too.
+   */
+  cspGuard: [
+    async ({ browser }, use) => {
+      violations.length = 0;
+      const original = browser.newContext.bind(browser);
+      browser.newContext = async (...args: Parameters<typeof original>) => watchCsp(await original(...args));
+      await use();
+      browser.newContext = original;
+      expect(violations, "The Content-Security-Policy blocked something the app needs").toEqual([]);
+    },
+    { auto: true },
+  ],
   context: async ({ browser, viewport }, use) => {
     const context = await newDevice(browser, viewport ?? { width: 1280, height: 800 });
     await use(context);

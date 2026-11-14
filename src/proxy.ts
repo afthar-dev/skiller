@@ -1,0 +1,41 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { sentryIngestOrigin } from "@/lib/observability/dsn";
+import { buildCsp } from "@/lib/security/csp";
+import { cspSettings } from "@/lib/security/settings";
+
+/** Next 16's middleware. Gives every page response a fresh nonce and the Content-Security-Policy that goes with it. */
+export function proxy(request: NextRequest) {
+  const nonce = btoa(crypto.randomUUID());
+  const s = cspSettings();
+  const { header, value } = buildCsp({
+    nonce,
+    apiOrigin: s.apiOrigin,
+    mediaOrigins: s.mediaOrigins,
+    storageOrigins: s.storageOrigins,
+    sentryIngest: sentryIngestOrigin(s.sentryDsn),
+    mode: s.mode,
+    development: s.development,
+    upgradeInsecure: s.upgradeInsecure,
+  });
+
+  // Next reads the nonce out of the request's own policy header and puts it on its scripts; pages read x-nonce.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set(header, value);
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set(header, value);
+  return response;
+}
+
+export const config = {
+  matcher: [
+    {
+      source: "/((?!_next/static|_next/image|favicon.ico).*)",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+  ],
+};
