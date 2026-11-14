@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fillPlaceholders, formatUpdated, isLegalSlug, parseLegal } from "./parse";
 
+const BOM = String.fromCharCode(0xfeff);
 const ok = "---\ntitle: Terms of Use\nupdated: 2026-11-14\nstatus: draft\n---\n\nBody **here**.\n";
 
 describe("parseLegal", () => {
@@ -10,7 +11,7 @@ describe("parseLegal", () => {
   });
 
   it("ignores a byte order mark in front of the front matter", () => {
-    expect(parseLegal("terms", "﻿" + ok).title).toBe("Terms of Use");
+    expect(parseLegal("terms", BOM + ok).title).toBe("Terms of Use");
   });
 
   it("refuses a quoted or capitalised status, exactly as the build gate does", () => {
