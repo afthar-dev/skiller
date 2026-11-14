@@ -2,7 +2,8 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { validateEnv } from "./src/env";
 import { legacyRedirects } from "./src/lib/redirects";
-import { securityHeaders } from "./src/lib/security/headers";
+import { nonProductionAssetRules, securityHeaders } from "./src/lib/security/headers";
+import { isProductionDeployment } from "./src/lib/seo/is-indexable-host";
 
 // Fails the build (and the start) naming the variable that is missing or wrong.
 validateEnv(process.env);
@@ -27,7 +28,8 @@ const nextConfig: NextConfig = {
     return [...legacyRedirects];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "production") }];
+    const production = isProductionDeployment();
+    return [{ source: "/:path*", headers: securityHeaders(production) }, ...nonProductionAssetRules(production)];
   },
   turbopack: {
     rules: {
