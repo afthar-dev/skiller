@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { parseGigParams } from "@/features/gigs";
+import { pageMetadata } from "@/lib/seo/site";
 import { GigsView } from "@/features/gigs/server";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -7,13 +8,13 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const raw = await searchParams;
   const query = parseGigParams(raw);
-  return {
+  return pageMetadata({
     title: query.q ? `Gigs for "${query.q}"` : "Gigs",
     description: "Hire Indian creators for design, development, writing and more. Compare packages, then message the seller.",
-    alternates: { canonical: "/gigs" },
+    path: "/gigs",
     // Search and filter pages are for people, not the index.
-    ...(Object.keys(raw).length > 0 ? { robots: { index: false, follow: true } } : {}),
-  };
+    noindex: Object.keys(raw).length > 0,
+  });
 }
 
 export default async function GigsPage({ searchParams }: Props) {

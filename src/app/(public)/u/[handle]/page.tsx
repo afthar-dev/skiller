@@ -4,6 +4,7 @@ import { LiveProfileHeader, ProfileActions, ProfileSections } from "@/features/p
 import { getPublicProfile } from "@/features/profile/server";
 import type { PublicProfile } from "@/features/profile";
 import { env } from "@/lib/env";
+import { missingMetadata, pageMetadata } from "@/lib/seo/site";
 import { ProfileTabs } from "./profile-tabs";
 
 type Props = { params: Promise<{ handle: string }> };
@@ -13,15 +14,8 @@ const describe = (p: PublicProfile) => p.headline ?? p.about?.slice(0, 160) ?? `
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle } = await params;
   const profile = await getPublicProfile(handle);
-  if (!profile) return { title: "Profile not found", robots: { index: false } };
-  const title = `${profile.displayName} (@${profile.handle})`;
-  const url = `/u/${profile.handle}`;
-  return {
-    title,
-    description: describe(profile),
-    alternates: { canonical: url },
-    openGraph: { title, description: describe(profile), type: "profile", url },
-  };
+  if (!profile) return missingMetadata("Profile not found");
+  return pageMetadata({ title: `${profile.displayName} (@${profile.handle})`, description: describe(profile), path: `/u/${profile.handle}`, type: "profile" });
 }
 
 /** Only fields that are already public go in here. `<` is escaped so a name can never close the script tag. */

@@ -8,6 +8,8 @@ import { getCourse, getCurriculum, getReviews } from "@/features/catalog/server"
 import type { CourseDetail } from "@/features/catalog";
 import { ReviewForm } from "@/features/reviews";
 import { env } from "@/lib/env";
+import { JsonLd, breadcrumbLd } from "@/lib/seo/json-ld";
+import { missingMetadata, pageMetadata } from "@/lib/seo/site";
 import { paiseToRupeeDecimal } from "@/lib/money/format";
 import { CourseCtaSlot } from "./course-cta-slot";
 
@@ -18,14 +20,13 @@ const describe = (c: CourseDetail) => c.subtitle ?? c.description.replace(/\s+/g
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const course = await getCourse(slug);
-  if (!course) return { title: "Course not found", robots: { index: false } };
-  const url = `/courses/${course.slug}`;
-  return {
+  if (!course) return missingMetadata("Course not found");
+  return pageMetadata({
     title: course.title,
     description: describe(course),
-    alternates: { canonical: url },
-    openGraph: { title: course.title, description: describe(course), type: "website", url },
-  };
+    path: `/courses/${course.slug}`,
+    ...(course.thumbnailUrl ? { images: [course.thumbnailUrl] } : {}),
+  });
 }
 
 /** `<` is escaped so no text in the course can close the script tag. The price is the API's own value, written as rupees. */
@@ -57,6 +58,7 @@ export default async function CoursePage({ params }: Props) {
   return (
     <article className="mx-auto w-full max-w-6xl px-4 py-6 pb-28 sm:px-6 lg:grid lg:grid-cols-[1fr_22rem] lg:gap-10 lg:py-10 lg:pb-10">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(course) }} />
+      <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Courses", path: "/courses" }, { name: course.title, path: `/courses/${course.slug}` }])} />
 
       <div className="min-w-0 space-y-10">
         <header>

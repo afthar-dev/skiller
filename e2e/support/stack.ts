@@ -187,6 +187,8 @@ export default async function setup() {
     if (process.env.E2E_SKIP_WEB_BUILD !== "1" || !existsSync(resolve(root, ".next-e2e/BUILD_ID"))) {
       run("pnpm", ["exec", "next", "build"], { cwd: root, env: webEnv, label: "building web" });
     }
+    // Next keeps fetched API data (the sitemap feed is cached for an hour) in the build folder across runs; a new stack starts with none.
+    rmSync(resolve(root, ".next-e2e/cache/fetch-cache"), { recursive: true, force: true });
     start("web", "pnpm", ["exec", "next", "start", "-p", String(ports.web)], root, webEnv);
     await waitFor(`${urls.web}/`, "web app");
   } catch (e) {

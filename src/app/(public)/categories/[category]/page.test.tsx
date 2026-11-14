@@ -23,8 +23,8 @@ describe("category page at /categories/[category]", () => {
   });
 
   it("passes /categories/<slug> as the base for filters and paging", async () => {
-    const element = (await CategoryPage(props("design"))) as { props: { basePath: string } };
-    expect(element.props.basePath).toBe("/categories/design");
+    const element = (await CategoryPage(props("design"))) as { props: { children: { props: { basePath: string } }[] } };
+    expect(element.props.children[1].props.basePath).toBe("/categories/design");
   });
 
   it("is a real 404 for an unknown category", async () => {

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sentryCspReportUri, sentryIngestOrigin } from "@/lib/observability/dsn";
 import { buildCsp } from "@/lib/security/csp";
+import { indexableRequest } from "@/lib/seo/is-indexable-host";
 import { cspSettings } from "@/lib/security/settings";
 
 /** Next 16's middleware. Gives every page response a fresh nonce and the Content-Security-Policy that goes with it. */
@@ -26,6 +27,8 @@ export function proxy(request: NextRequest) {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(header, value);
+  // Only the production site is for search engines; a preview, staging or any other address says so on every response.
+  if (!indexableRequest(request.headers.get("host"))) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
 }
 

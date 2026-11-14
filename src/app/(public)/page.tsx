@@ -2,18 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { JsonLd } from "@/lib/seo/json-ld";
+import { SITE_DESCRIPTION, SITE_NAME, absoluteUrl, pageMetadata } from "@/lib/seo/site";
 
-export const metadata: Metadata = {
-  title: { absolute: "Skiller: learn it, sell it, be known for it" },
+export const metadata: Metadata = pageMetadata({
+  title: "Skiller: learn it, sell it, be known for it",
+  absoluteTitle: true,
   description:
     "Learn practical skills, turn what you know into courses and gigs people pay for, and keep a professional profile that shows the proof.",
-  alternates: { canonical: "/" },
-  openGraph: {
-    title: "Skiller: learn it, sell it, be known for it",
-    description: "Learn skills, sell what you know and build a professional profile.",
-    type: "website",
-    url: "/",
-  },
+  path: "/",
+});
+
+const organizationLd = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: SITE_NAME,
+  url: absoluteUrl("/"),
+  logo: absoluteUrl("/logo.svg"),
+  description: SITE_DESCRIPTION,
 };
 
 const rows = [
@@ -96,6 +102,7 @@ function ProfileSheet() {
 export default function LandingPage() {
   return (
     <>
+      <JsonLd data={organizationLd} />
       <section className="mx-auto grid w-full max-w-6xl gap-12 px-4 pt-10 pb-16 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-16 lg:pt-20 lg:pb-24">
         <div>
           <h1 className="font-display text-[2.75rem] leading-[1.02] font-black tracking-[-0.02em] text-balance sm:text-6xl lg:text-[5rem]">

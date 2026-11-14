@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/site";
 import Link from "next/link";
 import { ReelSearchBox, ReelSearchResults } from "@/features/reels";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export const metadata: Metadata = { title: "Search reels", robots: { index: false, follow: true } };
+export const metadata: Metadata = pageMetadata({
+  title: "Search reels",
+  description: "Search short videos from Skiller creators by caption or hashtag.",
+  path: "/search/reels",
+  noindex: true,
+});
 
 const tabClass = "inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60";
 

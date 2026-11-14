@@ -4,6 +4,8 @@ import { GigDetail, picturesOf } from "@/features/gigs";
 import type { PublicGig } from "@/features/gigs";
 import { getGig } from "@/features/gigs/server";
 import { env } from "@/lib/env";
+import { JsonLd, breadcrumbLd } from "@/lib/seo/json-ld";
+import { missingMetadata, pageMetadata } from "@/lib/seo/site";
 import { paiseToRupeeDecimal } from "@/lib/money/format";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -13,15 +15,9 @@ const describe = (g: PublicGig) => g.description.replace(/\s+/g, " ").trim().sli
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const gig = await getGig(slug);
-  if (!gig) return { title: "Gig not found", robots: { index: false } };
-  const url = `/gigs/${gig.slug}`;
+  if (!gig) return missingMetadata("Gig not found");
   const [picture] = picturesOf(gig);
-  return {
-    title: gig.title,
-    description: describe(gig),
-    alternates: { canonical: url },
-    openGraph: { title: gig.title, description: describe(gig), type: "website", url, ...(picture ? { images: [{ url: picture }] } : {}) },
-  };
+  return pageMetadata({ title: gig.title, description: describe(gig), path: `/gigs/${gig.slug}`, ...(picture ? { images: [picture] } : {}) });
 }
 
 /** A Service with one Offer per package. `<` is escaped so no text in the gig can close the script tag. Prices are the API's own values, written as rupees. */
@@ -54,6 +50,7 @@ export default async function GigPage({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(gig) }} />
+      <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "Gigs", path: "/gigs" }, { name: gig.title, path: `/gigs/${gig.slug}` }])} />
       <GigDetail gig={gig} />
     </>
   );

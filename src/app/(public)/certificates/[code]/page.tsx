@@ -4,6 +4,7 @@ import { cache } from "react";
 import { BadgeCheck, ShieldAlert } from "lucide-react";
 import { publicFetch, visitorIp } from "@/lib/api/server";
 import type { paths } from "@/lib/api";
+import { missingMetadata, pageMetadata } from "@/lib/seo/site";
 
 type Verified = paths["/v1/certificates/{code}"]["get"]["responses"][200]["content"]["application/json"];
 
@@ -28,13 +29,14 @@ const formatDate = (iso: string) =>
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { code } = await params;
   const certificate = await getCertificate(code);
-  if (!certificate) return { title: "Certificate not found", robots: { index: false } };
-  return {
+  if (!certificate) return missingMetadata("Certificate not found");
+  return pageMetadata({
     title: `Certificate: ${certificate.courseTitle}`,
     description: `Verification of a Skiller certificate for ${certificate.courseTitle}.`,
+    path: `/certificates/${encodeURIComponent(code)}`,
     // A revoked certificate is not something to find through search.
-    ...(certificate.status === "REVOKED" ? { robots: { index: false } } : {}),
-  };
+    noindex: certificate.status === "REVOKED",
+  });
 }
 
 export default async function CertificatePage({ params }: Props) {

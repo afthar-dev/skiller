@@ -76,9 +76,9 @@ describe("certificate verify page", () => {
     expect((await generateMetadata(props())).title).toContain("Intro to Design");
 
     publicFetch.mockResolvedValue({ ...certificate, status: "REVOKED" });
-    expect((await generateMetadata(props())).robots).toEqual({ index: false });
+    expect((await generateMetadata(props())).robots).toMatchObject({ index: false });
 
     publicFetch.mockResolvedValue(null);
-    expect((await generateMetadata(props("NOPE"))).robots).toEqual({ index: false });
+    expect((await generateMetadata(props("NOPE"))).robots).toMatchObject({ index: false });
   });
 });

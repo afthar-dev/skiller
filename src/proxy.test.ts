@@ -37,3 +37,26 @@ describe("proxy with Sentry on", () => {
     expect(policyOf(run())).not.toContain("report-uri");
   });
 });
+
+describe("proxy and search engines", () => {
+  const send = (host: string) => proxy(new NextRequest(`http://${host}/courses`, { headers: { host } }));
+
+  it("sends noindex on every response from a host that is not the production site", () => {
+    expect(send("localhost:3000").headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    process.env.VERCEL_ENV = "production";
+    try {
+      expect(send("skiller-git-x.vercel.app").headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    } finally {
+      delete process.env.VERCEL_ENV;
+    }
+  });
+
+  it("sends no noindex on the production site's own host", () => {
+    process.env.VERCEL_ENV = "production";
+    try {
+      expect(send("site.test").headers.get("X-Robots-Tag")).toBeNull();
+    } finally {
+      delete process.env.VERCEL_ENV;
+    }
+  });
+});

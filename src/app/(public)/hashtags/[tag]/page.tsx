@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HashtagReelGrid, type HashtagSort } from "@/features/reels";
 import { getHashtag, normaliseTag } from "@/features/reels/server";
+import { missingMetadata, pageMetadata } from "@/lib/seo/site";
 import { cn } from "@/lib/utils";
 
 type Props = { params: Promise<{ tag: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -16,18 +17,12 @@ const sortOf = (raw: string | string[] | undefined): HashtagSort => (raw === "re
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const tag = normaliseTag((await params).tag);
   const page = tag ? await getHashtag(tag, sortOf((await searchParams).sort)) : null;
-  if (!tag || !page) return { title: "Hashtag not found", robots: { index: false } };
+  if (!tag || !page) return missingMetadata("Hashtag not found");
   const title = `#${page.tag} reels`;
   const description = `${page.reelCount} ${page.reelCount === 1 ? "reel" : "reels"} tagged #${page.tag} on Skiller.`;
   const url = `/hashtags/${encodeURIComponent(page.tag)}`;
   const poster = page.items.find((r) => r.media?.poster)?.media?.poster ?? null;
-  return {
-    title,
-    description,
-    alternates: { canonical: url },
-    openGraph: { title, description, url, type: "website", ...(poster ? { images: [{ url: poster }] } : {}) },
-    twitter: { card: poster ? "summary_large_image" : "summary", title, description, ...(poster ? { images: [poster] } : {}) },
-  };
+  return pageMetadata({ title, description, path: url, ...(poster ? { images: [poster] } : {}) });
 }
 
 export default async function HashtagPage({ params, searchParams }: Props) {

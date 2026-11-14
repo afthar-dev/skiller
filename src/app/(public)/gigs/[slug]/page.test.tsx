@@ -73,7 +73,10 @@ describe("gig page", () => {
   it("cannot be broken out of the JSON-LD script by text in the gig", async () => {
     publicFetch.mockResolvedValue(gig({ title: "</script><script>alert(1)</script>" }));
     const { container } = render(await GigPage(props()));
-    expect(container.querySelectorAll("script")).toHaveLength(1);
+    // The Service and the breadcrumb: both stay whole scripts that parse as JSON.
+    const scripts = [...container.querySelectorAll("script")];
+    expect(scripts).toHaveLength(2);
+    for (const script of scripts) expect(() => JSON.parse(script.textContent!)).not.toThrow();
   });
 
   it("shows each package with the API price strings, delivery and features, and the payment notice as given", async () => {

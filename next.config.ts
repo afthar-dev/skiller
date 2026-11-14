@@ -14,7 +14,11 @@ const nextConfig: NextConfig = {
   distDir: process.env.E2E_DIST_DIR || ".next",
   poweredByHeader: false,
   // The legal pages read their Markdown at request time.
-  outputFileTracingIncludes: { "/legal/[doc]": ["./content/legal/**/*"] },
+  outputFileTracingIncludes: {
+    "/legal/[doc]": ["./content/legal/**/*"],
+    // The sitemap lists the legal pages whose copy is final, so it reads the same files.
+    "/sitemap/[id]": ["./content/legal/**/*"],
+  },
   /* config options here */
   // Streamed shells can turn notFound() into a 200, so these stay off: real 404s matter.
   cacheComponents: false,

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PeopleList } from "@/features/profile";
+import { missingMetadata, pageMetadata } from "@/lib/seo/site";
 import { getPublicProfile } from "@/features/profile/server";
 
 type Props = { params: Promise<{ handle: string }> };
@@ -9,8 +10,14 @@ type Props = { params: Promise<{ handle: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle } = await params;
   const profile = await getPublicProfile(handle);
-  if (!profile) return { title: "Profile not found", robots: { index: false } };
-  return { title: `Followed by ${profile.displayName}`, alternates: { canonical: `/u/${profile.handle}/following` }, robots: { index: false } };
+  if (!profile) return missingMetadata("Profile not found");
+  // A list of people is for visitors; the profile itself is the page to index.
+  return pageMetadata({
+    title: `Followed by ${profile.displayName}`,
+    description: `The people ${profile.displayName} follows on Skiller.`,
+    path: `/u/${profile.handle}/following`,
+    noindex: true,
+  });
 }
 
 export default async function FollowingPage({ params }: Props) {

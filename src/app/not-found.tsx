@@ -1,6 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
+
+// Next marks a not-found page noindex itself; the title is ours.
+export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
   return (
