@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_E2E_HOOKS: process.env.NEXT_PUBLIC_E2E_HOOKS ?? "" },
   distDir: process.env.E2E_DIST_DIR || ".next",
   poweredByHeader: false,
+  // The legal pages read their Markdown at request time.
+  outputFileTracingIncludes: { "/legal/[doc]": ["./content/legal/**/*"] },
   /* config options here */
   // Streamed shells can turn notFound() into a 200, so these stay off: real 404s matter.
   cacheComponents: false,

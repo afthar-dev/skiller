@@ -70,6 +70,8 @@ const webEnv: NodeJS.ProcessEnv = {
   CSP_MODE: "enforce",
   CSP_MEDIA_ORIGINS: `http://localhost:${ports.minio},http://localhost:8787`,
   CSP_STORAGE_ORIGINS: `http://localhost:${ports.minio}`,
+  // The e2e build is never a production deployment: it must not trip the production-only checks (env values, final legal copy).
+  VERCEL_ENV: "",
   E2E_DIST_DIR: ".next-e2e",
 };
 

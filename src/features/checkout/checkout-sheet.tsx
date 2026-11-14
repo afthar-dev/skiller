@@ -106,6 +106,18 @@ export function CheckoutSheet({ open, onOpenChange, course, checkout }: Props) {
               </p>
             )}
 
+            <p className="text-xs text-muted-foreground">
+              By paying you agree to the{" "}
+              <Link href="/legal/terms" target="_blank" rel="noopener" className="underline underline-offset-4">
+                Terms
+              </Link>{" "}
+              and the{" "}
+              <Link href="/legal/refunds" target="_blank" rel="noopener" className="underline underline-offset-4">
+                Refund Policy
+              </Link>
+              .
+            </p>
+
             <Button type="submit" className="h-11 w-full text-base" disabled={busy}>
               {state === "starting" ? "Preparing" : state === "paying" ? "Waiting for payment" : code ? "Pay" : `Pay ${formatPaise(course.pricePaise)}`}
             </Button>
