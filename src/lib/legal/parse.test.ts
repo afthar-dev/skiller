@@ -9,6 +9,15 @@ describe("parseLegal", () => {
     expect(parseLegal("terms", ok.replace(/\n/g, "\r\n")).title).toBe("Terms of Use");
   });
 
+  it("ignores a byte order mark in front of the front matter", () => {
+    expect(parseLegal("terms", "FEFF" + ok).title).toBe("Terms of Use");
+  });
+
+  it("refuses a quoted or capitalised status, exactly as the build gate does", () => {
+    expect(() => parseLegal("terms", ok.replace("draft", '"final"'))).toThrow(/status/);
+    expect(() => parseLegal("terms", ok.replace("draft", "Final"))).toThrow(/status/);
+  });
+
   it("refuses a file without front matter, a bad date or an unknown status", () => {
     expect(() => parseLegal("terms", "just text")).toThrow(/front matter/);
     expect(() => parseLegal("terms", ok.replace("2026-11-14", "yesterday"))).toThrow(/updated/);
