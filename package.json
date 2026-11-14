@@ -12,6 +12,8 @@
     "api:generate": "node scripts/api-generate.mjs",
     "api:check": "node scripts/api-generate.mjs --check",
     "e2e": "playwright test",
+    "lhci": "playwright test -c playwright.lhci.config.ts",
+    "smoke": "playwright test -c playwright.smoke.config.ts",
     "e2e:down": "docker compose -f docker-compose.e2e.yml down -v --remove-orphans"
   },
   "dependencies": {
@@ -43,6 +45,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
+    "@lhci/cli": "^0.16.1",
     "@playwright/test": "1.64.0",
     "@tailwindcss/turbopack": "^4",
     "@testing-library/jest-dom": "^7.0.1",

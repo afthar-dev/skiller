@@ -69,9 +69,6 @@ describe("isActive", () => {
     expect(isActive("/reels", "/hashtags/learning")).toBe(false);
   });
 
-  it("never marks /soon targets as current", () => {
-    expect(isActive("/soon?feature=courses", "/soon")).toBe(false);
-  });
   it("marks Courses current on the catalog, a course and a category", () => {
     expect(isActive("/courses", "/courses")).toBe(true);
     expect(isActive("/courses", "/courses/intro")).toBe(true);

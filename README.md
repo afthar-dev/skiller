@@ -46,3 +46,9 @@ Defaults can be moved with `E2E_WEB_PORT` (3000), `E2E_API_PORT` (4300), `E2E_RE
 
 - Features live in `src/features/<name>` and are imported only through `@/features/<name>` (ESLint enforced). Use relative imports inside a feature.
 - Fonts: Cabinet Grotesk and Satoshi (Fontshare, self-hosted in `src/app/fonts`).
+
+## Cutover tools
+
+- `docs/deploy.md`: the owner's runbook (Vercel settings, environment variables, domain and cookie rules, Sentry, Razorpay, DNS switch, rollback, go-live checklist).
+- `pnpm smoke`: read-only checks of a deployed site, `E2E_BASE_URL=https://staging.example.com pnpm smoke` (add `E2E_EXPECT_INDEXABLE=1` for production).
+- `pnpm lhci`: Lighthouse CI against a production build and the e2e backend (budget in `lighthouserc.json`).

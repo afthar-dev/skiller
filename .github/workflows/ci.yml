@@ -65,3 +65,46 @@ jobs:
         with:
           name: e2e-results
           path: skiller-web/test-results
+
+  # Lighthouse budget (mobile: performance 85, accessibility 95, SEO 95, best practices 90 on the landing page and a seeded course page),
+  # against a production build and the e2e backend. Same setup and switch as the e2e job; runs after it.
+  lighthouse:
+    needs: e2e
+    if: ${{ vars.E2E_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: skiller-web
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.BACKEND_REPO }}
+          token: ${{ secrets.BACKEND_TOKEN }}
+          ref: web-phase-1
+          path: skiller-backend
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: skiller-web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: skiller-web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: |
+            skiller-web/pnpm-lock.yaml
+            skiller-backend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: skiller-backend
+      - run: pnpm install --frozen-lockfile
+        working-directory: skiller-web
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: skiller-web
+      - run: pnpm lhci
+        working-directory: skiller-web
+        env:
+          BACKEND_DIR: ../skiller-backend
+          E2E_BUILD_BACKEND: "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-reports
+          path: skiller-web/.lighthouseci
