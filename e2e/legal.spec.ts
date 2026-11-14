@@ -34,11 +34,19 @@ test("the footer fits a 375 px screen", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("the legal pages have no serious accessibility issues", async ({ page }) => {
-  for (const { slug } of docs) {
-    await page.goto(`/legal/${slug}`);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
-  }
-});
+for (const scheme of ["light", "dark"] as const) {
+  test.describe(`${scheme} scheme`, () => {
+    test.use({ colorScheme: scheme, reducedMotion: "reduce" });
+
+    test("the legal pages have no serious accessibility issues", async ({ page }) => {
+      for (const { slug } of docs) {
+        await page.goto(`/legal/${slug}`);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expect(page.locator("html")).toHaveClass(scheme === "dark" ? /dark/ : /^(?!.*dark)/);
+        const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+        const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+        expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), slug).toEqual([]);
+      }
+    });
+  });
+}

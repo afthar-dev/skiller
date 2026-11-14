@@ -72,6 +72,8 @@ const webEnv: NodeJS.ProcessEnv = {
   CSP_STORAGE_ORIGINS: `http://localhost:${ports.minio}`,
   // The e2e build is never a production deployment: it must not trip the production-only checks (env values, final legal copy).
   VERCEL_ENV: "",
+  // The sitemap feed is cached an hour in production; every test here seeds its own data, so it must not be cached.
+  SITEMAP_CACHE_SECONDS: "0",
   E2E_DIST_DIR: ".next-e2e",
 };
 

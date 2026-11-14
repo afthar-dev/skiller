@@ -59,3 +59,11 @@ test("a signed-in member lands on a real page after exactly one hop", async ({ p
 test("the retired /soon page is a 404", async ({ request }) => {
   expect((await request.get("/soon")).status()).toBe(404);
 });
+
+test("a visitor following an old /login link lands on the sign-in page", async ({ page }) => {
+  const res = await page.goto("/login");
+  expect(res?.status()).toBe(200);
+  expect(new URL(page.url()).pathname).toBe("/sign-in");
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Email me a code" })).toBeVisible();
+});

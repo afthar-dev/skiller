@@ -74,10 +74,9 @@ test("a filtered catalog page is noindex but a plain one is not", async ({ page 
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `${urls.web}/courses`);
 });
 
-// The sitemap feed is cached for an hour inside the web server, so this is the only test that reads the index (the others avoid it): a read
-// before the seeding would hide what the seeding adds. Only the phone run does it; the desktop run would find a feed cached by the phone run.
-test("the sitemap index lists the pages, and a published course is in it but a flagged one is not", async ({ request }, testInfo) => {
-  test.skip(testInfo.project.name !== "phone", "reads an hour-cached feed once per server");
+// In production the sitemap feed is cached for an hour inside the web server; a read
+// before the seeding would hide what the seeding adds. The e2e site sets SITEMAP_CACHE_SECONDS=0, so every run (phone and desktop) sees its own seeding.
+test("the sitemap index lists the pages, and a published course is in it but a flagged one is not", async ({ request }) => {
   const listed = await seedPublishedCourse({ price: "0", lessons: ["article"] });
   const hidden = await seedPublishedCourse({ price: "0", lessons: ["article"] });
   await flagCourse(hidden.id);
@@ -105,4 +104,12 @@ test("the sitemap index lists the pages, and a published course is in it but a f
   for (const u of urlsFound) expect(u.startsWith(`${urls.web}/`)).toBe(true);
 
   expect((await request.get("/sitemap/nonsense.xml")).status()).toBe(404);
+});
+
+test("robots.txt and sitemap.xml are reachable without signing in", async ({ request }) => {
+  for (const [path, type] of [["/robots.txt", "text/plain"], ["/sitemap.xml", "xml"]] as const) {
+    const res = await request.get(path);
+    expect(res.status(), path).toBe(200);
+    expect(res.headers()["content-type"], path).toContain(type);
+  }
 });

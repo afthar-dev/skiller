@@ -15,6 +15,13 @@ export type SitemapKind = (typeof SITEMAP_KINDS)[number];
 /** Cached by the Next data cache; the feed is public data and an hour behind is fine. */
 export const SITEMAP_REVALIDATE_SECONDS = 3600;
 
+/** The e2e site sets SITEMAP_CACHE_SECONDS=0 so a course seeded by one test is visible to the next; production never sets it. */
+function cacheSeconds(): number {
+  const raw = process.env.SITEMAP_CACHE_SECONDS;
+  const n = Number(raw);
+  return raw !== undefined && raw !== "" && Number.isInteger(n) && n >= 0 ? n : SITEMAP_REVALIDATE_SECONDS;
+}
+
 type SitemapPage = { items: { slug: string; updatedAt: string }[]; nextCursor: string | null };
 
 const pathOf: Record<SitemapKind, (slug: string) => string> = {
@@ -27,7 +34,7 @@ const pathOf: Record<SitemapKind, (slug: string) => string> = {
 
 async function fetchPage(kind: SitemapKind, cursor: string | null): Promise<SitemapPage> {
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-  const page = await publicFetch<SitemapPage>(`/v1/public/sitemap/${kind}${query}`, { revalidate: SITEMAP_REVALIDATE_SECONDS });
+  const page = await publicFetch<SitemapPage>(`/v1/public/sitemap/${kind}${query}`, { revalidate: cacheSeconds() });
   // A thrown error (never an empty list) keeps the last good sitemap in place when the API is down.
   if (!page) throw new Error(`Sitemap feed for ${kind} is missing`);
   return page;
