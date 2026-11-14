@@ -47,11 +47,11 @@ describe("check-legal-final", () => {
   });
 
   it("reads files by the site's own rules: a BOM in front of a final file is fine", () => {
-    expect(run(legalDir("final", { terms: "FEFF" + doc("final") }), { VERCEL_ENV: "production" }).status).toBe(0);
+    expect(run(legalDir("final", { terms: "﻿" + doc("final") }), { VERCEL_ENV: "production" }).status).toBe(0);
   });
 
   it("fails a draft that hides behind a BOM", () => {
-    expect(run(legalDir("final", { terms: "FEFF" + doc("draft") }), { VERCEL_ENV: "production" }).status).toBe(1);
+    expect(run(legalDir("final", { terms: "﻿" + doc("draft") }), { VERCEL_ENV: "production" }).status).toBe(1);
   });
 
   for (const [label, raw] of [

@@ -10,7 +10,7 @@ describe("parseLegal", () => {
   });
 
   it("ignores a byte order mark in front of the front matter", () => {
-    expect(parseLegal("terms", "FEFF" + ok).title).toBe("Terms of Use");
+    expect(parseLegal("terms", "﻿" + ok).title).toBe("Terms of Use");
   });
 
   it("refuses a quoted or capitalised status, exactly as the build gate does", () => {
