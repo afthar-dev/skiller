@@ -1,5 +1,6 @@
 import "server-only";
 import type { MetadataRoute } from "next";
+import { ApiError } from "@/lib/api/errors";
 import { publicFetch } from "@/lib/api/server";
 import { env } from "@/lib/env";
 import { loadLegalDoc } from "@/lib/legal/docs";
@@ -31,24 +32,41 @@ const pathOf: Record<SitemapKind, (slug: string) => string> = {
   hashtags: (s) => `/hashtags/${encodeURIComponent(s)}`,
 };
 
-async function fetchPage(kind: SitemapKind, cursor: string | null): Promise<SitemapPage> {
+async function fetchPage(kind: SitemapKind, cursor: string | null, fresh: boolean): Promise<SitemapPage> {
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-  const page = await publicFetch<SitemapPage>(`/v1/public/sitemap/${kind}${query}`, { revalidate: cacheSeconds() });
+  const page = await publicFetch<SitemapPage>(`/v1/public/sitemap/${kind}${query}`, { revalidate: fresh ? 0 : cacheSeconds() });
   // A thrown error (never an empty list) keeps the last good sitemap in place when the API is down.
   if (!page) throw new Error(`Sitemap feed for ${kind} is missing`);
   return page;
 }
 
+const isBadCursor = (error: unknown) => error instanceof ApiError && error.status === 400 && error.code === "BAD_CURSOR";
+
+/**
+ * Runs a walk over a kind's pages. When the API refuses a cursor (its signing secret was rotated while page 0 was still cached), the walk
+ * starts again once from page 0 with nothing cached, so the sitemap heals at once instead of answering 500 until the cache expires.
+ */
+async function walking<T>(run: (fresh: boolean) => Promise<T>): Promise<T> {
+  try {
+    return await run(false);
+  } catch (error) {
+    if (!isBadCursor(error)) throw error;
+    return run(true);
+  }
+}
+
 /** How many API pages one kind has (an empty kind has none). */
 async function pageCount(kind: SitemapKind): Promise<number> {
-  let count = 0;
-  let cursor: string | null = null;
-  do {
-    const page: SitemapPage = await fetchPage(kind, cursor);
-    if (page.items.length > 0) count += 1;
-    cursor = page.nextCursor;
-  } while (cursor);
-  return count;
+  return walking(async (fresh) => {
+    let count = 0;
+    let cursor: string | null = null;
+    do {
+      const page: SitemapPage = await fetchPage(kind, cursor, fresh);
+      if (page.items.length > 0) count += 1;
+      cursor = page.nextCursor;
+    } while (cursor);
+    return count;
+  });
 }
 
 export async function sitemapIds(): Promise<string[]> {
@@ -82,13 +100,17 @@ export async function sitemapEntries(id: string): Promise<MetadataRoute.Sitemap>
   if (!parsed) return [];
   if (parsed.kind === "pages") return parsed.page === 0 ? staticEntries() : [];
   const { kind, page } = parsed;
-  let cursor: string | null = null;
-  let current: SitemapPage = { items: [], nextCursor: null };
-  for (let n = 0; n <= page; n++) {
-    current = await fetchPage(kind, cursor);
-    cursor = current.nextCursor;
-    if (n < page && !cursor) return [];
-  }
+  const current = await walking(async (fresh) => {
+    let cursor: string | null = null;
+    let last: SitemapPage = { items: [], nextCursor: null };
+    for (let n = 0; n <= page; n++) {
+      last = await fetchPage(kind, cursor, fresh);
+      cursor = last.nextCursor;
+      if (n < page && !cursor) return null;
+    }
+    return last;
+  });
+  if (!current) return [];
   return current.items.map((item) => ({ url: abs(pathOf[kind](item.slug)), lastModified: new Date(item.updatedAt) }));
 }
 

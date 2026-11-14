@@ -5,6 +5,7 @@ vi.mock("@/lib/api/server", () => ({ publicFetch: (...a: unknown[]) => publicFet
 const loadLegalDoc = vi.fn();
 vi.mock("@/lib/legal/docs", () => ({ loadLegalDoc: (...a: unknown[]) => loadLegalDoc(...a) }));
 
+import { ApiError } from "@/lib/api/errors";
 import { parseSitemapId, sitemapEntries, sitemapIds, sitemapIndexXml } from "./sitemap";
 
 type Item = { slug: string; updatedAt: string };
@@ -109,6 +110,42 @@ describe("sitemap entries", () => {
   it("lists no legal page while all the copy is draft", async () => {
     const urls = (await sitemapEntries("pages-0")).map((e) => e.url);
     expect(urls.some((u) => u.includes("/legal/"))).toBe(false);
+  });
+});
+
+describe("a cursor the API no longer accepts", () => {
+  const badCursor = () => new ApiError({ status: 400, code: "BAD_CURSOR", message: "The cursor is not valid for this request" });
+
+  it("starts again from page 0 with nothing cached, instead of failing", async () => {
+    const calls: { path: string; revalidate: unknown }[] = [];
+    publicFetch.mockImplementation(async (path: string, opts: { revalidate: number }) => {
+      calls.push({ path, revalidate: opts.revalidate });
+      // Page 0 comes from the old cache with a cursor that is now rejected; the fresh walk gets a good one.
+      if (path.includes("cursor=stale")) throw badCursor();
+      if (!path.includes("cursor=")) return { items: [item("a")], nextCursor: opts.revalidate === 0 ? "good" : "stale" };
+      return { items: [item("b")], nextCursor: null };
+    });
+    expect((await sitemapEntries("courses-1")).map((e) => e.url)).toEqual(["http://site.test/courses/b"]);
+    expect(calls.at(-1)).toEqual({ path: "/v1/public/sitemap/courses?cursor=good", revalidate: 0 });
+  });
+
+  it("counts pages the same way", async () => {
+    publicFetch.mockImplementation(async (path: string, opts: { revalidate: number }) => {
+      if (path.includes("cursor=stale")) throw badCursor();
+      if (!path.includes("cursor=")) return { items: [item("a")], nextCursor: opts.revalidate === 0 ? "good" : "stale" };
+      return { items: [item("b")], nextCursor: null };
+    });
+    expect((await sitemapIds()).filter((id) => id.startsWith("courses"))).toEqual(["courses-0", "courses-1"]);
+  });
+
+  it("still fails when the fresh walk fails too, and for any other error", async () => {
+    publicFetch.mockImplementation(async (path: string) => {
+      if (path.includes("cursor=")) throw badCursor();
+      return { items: [item("a")], nextCursor: "x" };
+    });
+    await expect(sitemapEntries("courses-1")).rejects.toThrow(/cursor/);
+    publicFetch.mockRejectedValue(new ApiError({ status: 500, code: "INTERNAL", message: "boom" }));
+    await expect(sitemapEntries("courses-1")).rejects.toThrow("boom");
   });
 });
 
