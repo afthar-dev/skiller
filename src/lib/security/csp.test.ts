@@ -53,6 +53,13 @@ describe("buildCsp", () => {
     expect(directive(value, "connect-src")).toContain("https://api.razorpay.com");
   });
 
+  it("lets any Razorpay host serve images, frames and calls, but scripts and styles stay on their own rules", () => {
+    const { value } = buildCsp(base);
+    for (const name of ["img-src", "connect-src", "frame-src"]) expect(directive(value, name)).toContain("https://*.razorpay.com");
+    expect(directive(value, "script-src")).not.toContain("https://*.razorpay.com");
+    expect(directive(value, "style-src")).not.toContain("https://*.razorpay.com");
+  });
+
   it("lets hls.js play from the media host (blob worker, blob media, segment fetches)", () => {
     const { value } = buildCsp(base);
     expect(directive(value, "worker-src")).toContain("blob:");

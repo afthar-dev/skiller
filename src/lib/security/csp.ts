@@ -21,8 +21,13 @@ export type CspOptions = {
 
 /** Razorpay Checkout: the script, the frame it draws in and the calls it makes. A popup is its own window and is not covered by this policy. */
 const RAZORPAY_SCRIPT = ["https://checkout.razorpay.com"];
-const RAZORPAY_FRAME = ["https://api.razorpay.com", "https://checkout.razorpay.com"];
-const RAZORPAY_CONNECT = ["https://api.razorpay.com", "https://checkout.razorpay.com", "https://lumberjack.razorpay.com"];
+/**
+ * Razorpay's other hosts (cdn, lumberjack telemetry, ...) change between checkout.js versions, so frames, images and calls may go to any
+ * subdomain. Scripts do not: they stay on the nonce and 'strict-dynamic'. Confirmed against the real checkout.js on staging (docs/deploy.md, go-live gate).
+ */
+const RAZORPAY_ANY = "https://*.razorpay.com";
+const RAZORPAY_FRAME = ["https://api.razorpay.com", "https://checkout.razorpay.com", RAZORPAY_ANY];
+const RAZORPAY_CONNECT = ["https://api.razorpay.com", "https://checkout.razorpay.com", "https://lumberjack.razorpay.com", RAZORPAY_ANY];
 
 export function cspHeaderName(mode: CspMode): string {
   return mode === "report-only" ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
@@ -57,7 +62,7 @@ export function buildCsp(options: CspOptions): { header: string; value: string }
     ["script-src", ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...RAZORPAY_SCRIPT, ...(dev ? ["'unsafe-eval'"] : [])]],
     // Styles: React writes style attributes, which only 'unsafe-inline' allows. Scripts never get it.
     ["style-src", ["'self'", "'unsafe-inline'"]],
-    ["img-src", ["'self'", "data:", "blob:", ...media, ...storage]],
+    ["img-src", ["'self'", "data:", "blob:", ...media, ...storage, RAZORPAY_ANY]],
     ["media-src", ["'self'", "blob:", ...media]],
     ["font-src", ["'self'"]],
     ["connect-src", ["'self'", ...api, ...media, ...storage, ...sentry, ...RAZORPAY_CONNECT, ...(dev ? ["ws:", "wss:"] : [])]],
