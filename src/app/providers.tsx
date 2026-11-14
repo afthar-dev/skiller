@@ -8,11 +8,11 @@ import { AuthProvider, E2eHook, StepUpDialog } from "@/features/auth";
 import { makeQueryClient } from "@/lib/api";
 import { UploadProvider } from "@/lib/upload";
 
-export function Providers({ children }: { children: ReactNode }) {
+export function Providers({ children, nonce }: { children: ReactNode; nonce?: string }) {
   // One client per browser session; created lazily so it is never shared between server requests.
   const [queryClient] = useState(makeQueryClient);
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider nonce={nonce} attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           {/* Above every layout, so an upload keeps going between the member and studio areas. */}

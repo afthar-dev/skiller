@@ -42,7 +42,7 @@ export default async function RootLayout({
     <html lang="en" suppressHydrationWarning className={`${cabinet.variable} ${satoshi.variable} h-full`}>
       <head>{nonce && <meta name="csp-nonce" content={nonce} />}</head>
       <body className="min-h-full flex flex-col">
-        <Providers>{children}</Providers>
+        <Providers nonce={nonce}>{children}</Providers>
       </body>
     </html>
   );
