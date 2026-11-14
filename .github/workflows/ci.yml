@@ -26,6 +26,7 @@ jobs:
 
   # The browser tests need the backend checked out next to this repo. Turn this job on (repository variable
   # E2E_ENABLED=true, plus BACKEND_REPO=<owner>/skiller-backend and a BACKEND_TOKEN secret) once both repos have remotes.
+  # The backend is checked out at BACKEND_REF (default main): it must contain the public sitemap route, so merge the backend before turning this on.
   e2e:
     if: ${{ vars.E2E_ENABLED == 'true' }}
     runs-on: ubuntu-latest
@@ -37,7 +38,7 @@ jobs:
         with:
           repository: ${{ vars.BACKEND_REPO }}
           token: ${{ secrets.BACKEND_TOKEN }}
-          ref: web-phase-1
+          ref: ${{ vars.BACKEND_REF || 'main' }}
           path: skiller-backend
       - uses: pnpm/action-setup@v4
         with:
@@ -80,7 +81,7 @@ jobs:
         with:
           repository: ${{ vars.BACKEND_REPO }}
           token: ${{ secrets.BACKEND_TOKEN }}
-          ref: web-phase-1
+          ref: ${{ vars.BACKEND_REF || 'main' }}
           path: skiller-backend
       - uses: pnpm/action-setup@v4
         with:

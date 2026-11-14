@@ -67,3 +67,12 @@ test("a visitor following an old /login link lands on the sign-in page", async (
   await expect(page.getByLabel("Email address")).toBeVisible();
   await expect(page.getByRole("button", { name: "Email me a code" })).toBeVisible();
 });
+
+test("the old reset and verification links, bare or with a token in the query, reach /sign-in without the token", async ({ request }) => {
+  for (const from of ["/reset-password", "/verify-email", "/reset-password?token=secret-token-1", "/verify-email/abc?token=secret-token-2&email=a%40b.co"]) {
+    const res = await request.get(from, { maxRedirects: 0 });
+    expect(res.status(), from).toBe(308);
+    expect(new URL(res.headers().location, "http://x").pathname, from).toBe("/sign-in");
+    expect(res.headers().location, from).not.toMatch(/token|secret|email/);
+  }
+});

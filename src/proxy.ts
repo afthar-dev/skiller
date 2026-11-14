@@ -1,11 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sentryCspReportUri, sentryIngestOrigin } from "@/lib/observability/dsn";
 import { buildCsp } from "@/lib/security/csp";
+import { tokenLinkRedirect } from "@/lib/redirects";
 import { indexableRequest } from "@/lib/seo/is-indexable-host";
 import { cspSettings } from "@/lib/security/settings";
 
 /** Next 16's middleware. Gives every page response a fresh nonce and the Content-Security-Policy that goes with it. */
 export function proxy(request: NextRequest) {
+  // Old password-reset and verify-email links: one permanent hop to /sign-in, with the query (and any token in it) dropped.
+  const legacy = tokenLinkRedirect(request.nextUrl.pathname);
+  if (legacy) return NextResponse.redirect(new URL(legacy, request.url), 308);
+
   const nonce = btoa(crypto.randomUUID());
   const s = cspSettings();
   const { header, value } = buildCsp({

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { legacyRedirects } from "./redirects";
+import { legacyRedirects, tokenLinkRedirect } from "./redirects";
 
 /** Matches a path against a Next redirect source, which here only uses `:name` (one segment) and `:name*` (any rest, even none). */
 function match(source: string, pathname: string): Record<string, string> | null {
@@ -44,9 +44,7 @@ const table: [string, string, string][] = [
   ["/register", "/register", "/sign-in"],
   ["/verify-otp", "/verify-otp", "/sign-in"],
   ["/forgot-password", "/forgot-password", "/sign-in"],
-  ["/reset-password/:token", "/reset-password/abc123", "/sign-in"],
   ["/change-password", "/change-password", "/sign-in"],
-  ["/verify-email/:token", "/verify-email/abc123", "/sign-in"],
   ["/dashboard", "/dashboard", "/home"],
   ["/c/:username", "/c/ada", "/u/ada"],
   ["/billing/plans", "/billing/plans", "/settings/plan"],
@@ -102,5 +100,18 @@ describe("the retired /soon page", () => {
     };
     walk(path.resolve(__dirname, ".."));
     expect(hits).toEqual([]);
+  });
+});
+
+describe("tokenLinkRedirect", () => {
+  it("sends the old reset and verification links, bare or with a token, to the sign-in page", () => {
+    for (const p of ["/reset-password", "/reset-password/tok", "/verify-email", "/verify-email/tok"]) expect(tokenLinkRedirect(p)).toBe("/sign-in");
+  });
+
+  it("is not in the config table (a config redirect would carry the query token along), and its destination is not itself legacy", () => {
+    expect(legacyRedirects.some((r) => /reset-password|verify-email/.test(r.source))).toBe(false);
+    expect(resolve("/sign-in")).toBeNull();
+    expect(tokenLinkRedirect("/sign-in")).toBeNull();
+    expect(tokenLinkRedirect("/reset-passwords")).toBeNull();
   });
 });

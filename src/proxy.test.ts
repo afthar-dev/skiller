@@ -60,3 +60,20 @@ describe("proxy and search engines", () => {
     }
   });
 });
+
+describe("proxy and the old app's token links", () => {
+  const go = (path: string) => proxy(new NextRequest(`http://site.test${path}`));
+
+  it.each(["/reset-password", "/reset-password/abc123", "/verify-email", "/verify-email/abc123", "/reset-password?token=abc123", "/verify-email/abc?token=zzz&email=a@b.co"])(
+    "%s goes to /sign-in in one permanent hop, without the query",
+    (path) => {
+      const res = go(path);
+      expect(res.status).toBe(308);
+      expect(res.headers.get("location")).toBe("http://site.test/sign-in");
+    },
+  );
+
+  it("leaves similar-looking pages alone", () => {
+    for (const path of ["/reset-passwords", "/sign-in?token=x", "/courses/verify-email"]) expect(go(path).status).toBe(200);
+  });
+});
