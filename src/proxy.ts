@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { sentryIngestOrigin } from "@/lib/observability/dsn";
+import { sentryCspReportUri, sentryIngestOrigin } from "@/lib/observability/dsn";
 import { buildCsp } from "@/lib/security/csp";
 import { cspSettings } from "@/lib/security/settings";
 
@@ -13,6 +13,7 @@ export function proxy(request: NextRequest) {
     mediaOrigins: s.mediaOrigins,
     storageOrigins: s.storageOrigins,
     sentryIngest: sentryIngestOrigin(s.sentryDsn),
+    reportUri: sentryCspReportUri(s.sentryDsn),
     mode: s.mode,
     development: s.development,
     upgradeInsecure: s.upgradeInsecure,

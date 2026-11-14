@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { validateEnv } from "./src/env";
 import { legacyRedirects } from "./src/lib/redirects";
@@ -32,4 +33,8 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Source maps go to Sentry only when the owner has set SENTRY_AUTH_TOKEN (plus SENTRY_ORG and SENTRY_PROJECT). Without it the plain config is
+// used: the build does not need the token, does not talk to Sentry and reports no telemetry.
+export default process.env.SENTRY_AUTH_TOKEN
+  ? withSentryConfig(nextConfig, { silent: true, telemetry: false, widenClientFileUpload: true, sourcemaps: { deleteSourcemapsAfterUpload: true } })
+  : nextConfig;
