@@ -32,3 +32,13 @@ describe("dsn", () => {
     expect(sentryCspReportUri("")).toBeUndefined();
   });
 });
+
+describe("sentryOptions transactions", () => {
+  it("scrubs transactions and spans too, so 10% of traffic is not exempt", () => {
+    const options = sentryOptions(DSN, "production")!;
+    const tx = options.beforeSendTransaction({ type: "transaction", transaction: "/x?email=a@b.co", request: { url: "https://s.test/?token=zzz" } } as never) as unknown as { transaction: string; request: { url: string } };
+    expect(JSON.stringify(tx)).not.toMatch(/a@b\.co|zzz/);
+    const span = options.beforeSendSpan({ description: "GET /v1/x?email=a@b.co", data: { "http.url": "https://s.test/?token=zzz" } } as never);
+    expect(JSON.stringify(span)).not.toMatch(/a@b\.co|zzz/);
+  });
+});

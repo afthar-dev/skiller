@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scrubBreadcrumb, scrubEvent, scrubText, scrubUrl, type ScrubbableEvent } from "./scrub";
+import { scrubBreadcrumb, scrubEvent, scrubSpan, scrubText, scrubUrl, type ScrubbableEvent } from "./scrub";
 
 /** An event shaped like one Sentry records for a failed OTP verify: every place a secret could sit has one. */
 function recorded(): ScrubbableEvent {
@@ -96,5 +96,43 @@ describe("scrubText and scrubUrl", () => {
 
   it("leaves a plain path alone", () => {
     expect(scrubUrl("/courses/intro?page=2")).toBe("/courses/intro?page=2");
+  });
+});
+
+describe("scrubValue limits and header names", () => {
+  it("redacts the SSR shared-secret header and the visitor-address header, whatever their case", () => {
+    const out = scrubEvent({ request: { headers: { "X-Skiller-Server": "s3cr3t-shared-value-0123456789abcdef", "x-skiller-client-ip": "203.0.113.9", accept: "application/json" } } })!;
+    expect(out.request?.headers).toEqual({ "X-Skiller-Server": "[Filtered]", "x-skiller-client-ip": "[Filtered]", accept: "application/json" });
+  });
+
+  it("does not let a deeply nested value through unscrubbed", () => {
+    let deep: unknown = { note: "ada@example.com", token: "tok" };
+    for (let i = 0; i < 12; i++) deep = { inner: deep };
+    const text = JSON.stringify(scrubEvent({ extra: { deep } as never })!);
+    expect(text).not.toContain("ada@example.com");
+    expect(text).not.toContain('"tok"');
+  });
+});
+
+describe("transactions and spans", () => {
+  it("scrubs a recorded transaction: its request url, name, spans and trace data", () => {
+    const tx: ScrubbableEvent = {
+      type: "transaction",
+      transaction: "/sign-in/code?email=ada@example.com",
+      request: { url: "https://site.test/reset?token=abc&email=ada@example.com", headers: { cookie: "skiller_rt=rt-secret-value" } },
+      contexts: { trace: { data: { "http.url": "https://api.skiller.test/v1/auth/verify-otp?email=ada%40example.com&code=123456", "http.query": "?token=abc" } } },
+      spans: [
+        { description: "GET https://api.skiller.test/v1/x?email=ada@example.com", data: { "http.url": "https://api.skiller.test/v1/x?token=abc", "url.full": "https://a.test/?email=ada@example.com", "http.query": "?token=abc" } },
+      ],
+    };
+    const text = JSON.stringify(scrubEvent(tx)!);
+    for (const secret of ["ada@example.com", "ada%40example.com", "rt-secret-value", "abc", "123456"]) expect(text).not.toContain(secret);
+    expect(text).toContain("/sign-in/code");
+  });
+
+  it("scrubSpan removes emails and secret query values from a span's description and url data", () => {
+    const span = scrubSpan({ description: "GET /v1/x?email=ada@example.com", data: { "http.url": "https://a.test/p?token=abc", "http.query": "?email=a@b.co", "http.method": "GET" } });
+    expect(JSON.stringify(span)).not.toMatch(/ada@example\.com|a@b\.co|abc/);
+    expect(span.data?.["http.method"]).toBe("GET");
   });
 });

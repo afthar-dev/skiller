@@ -1,6 +1,6 @@
 /**
  * Removes secrets and personal data from what is about to leave for Sentry. Used by every runtime's config (client, server, edge)
- * as `beforeSend` and `beforeBreadcrumb`. Pure and dependency-free, so it runs anywhere and is unit-tested with recorded events.
+ * as `beforeSend`, `beforeSendTransaction`, `beforeSendSpan` and `beforeBreadcrumb`. Pure and dependency-free, so it runs anywhere and is unit-tested with recorded events.
  *
  * Gone: Authorization / cookie headers, the `skiller_rt` cookie, access and refresh tokens, passwords, shared secrets, OTP codes
  * (the `code` of /v1/auth/* requests), anything that looks like a JWT or a Bearer value, and email addresses wherever they appear in
@@ -11,7 +11,7 @@ export const REDACTED = "[Filtered]";
 
 type Json = Record<string, unknown>;
 
-const SECRET_KEY = /^(authorization|proxy-authorization|cookie|set-cookie|x-ssr-secret|access_?token|refresh_?token|id_?token|token|password|passcode|skiller_rt|otp)$|secret/i;
+const SECRET_KEY = /^(authorization|proxy-authorization|cookie|set-cookie|x-ssr-secret|x-skiller-server|x-skiller-client-ip|access_?token|refresh_?token|id_?token|token|password|passcode|skiller_rt|otp)$|secret/i;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
 const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi;
 const JWT = /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g;
@@ -53,14 +53,27 @@ export function scrubUrl(url: string): string {
   return `${scrubText(base)}?${cleaned}${scrubText(hash)}`;
 }
 
+/** Keys whose string value is an address or a query string: scrubbed as one (secret query values go, not only emails). */
+const URL_KEY = /(^|[._-])(url|uri|href|query|referrer|referer|target)([._-]|$)|url$/i;
+
+function scrubUrlValue(key: string, value: string): string {
+  // A bare query string (no "?") is scrubbed as one.
+  if (/query/i.test(key) && !value.includes("?") && value.includes("=")) return scrubUrl(`?${value}`).slice(1);
+  return scrubUrl(value);
+}
+
 /** Walks any value; secret keys are replaced, strings are scrubbed. `code` is dropped too when `dropCode` (a /v1/auth/* body). */
 export function scrubValue(value: unknown, dropCode = false, depth = 0): unknown {
   if (typeof value === "string") return scrubText(value);
-  if (value === null || typeof value !== "object" || depth > 8) return value;
+  if (value === null || typeof value !== "object") return value;
+  // Past the depth limit nothing is inspected, so nothing is let through.
+  if (depth > 8) return REDACTED;
   if (Array.isArray(value)) return value.map((item) => scrubValue(item, dropCode, depth + 1));
   const out: Json = {};
   for (const [key, item] of Object.entries(value as Json)) {
-    out[key] = SECRET_KEY.test(key) || (dropCode && key === "code") || key === "email" ? REDACTED : scrubValue(item, dropCode, depth + 1);
+    if (SECRET_KEY.test(key) || (dropCode && key === "code") || key === "email") out[key] = REDACTED;
+    else if (typeof item === "string" && URL_KEY.test(key)) out[key] = scrubUrlValue(key, item);
+    else out[key] = scrubValue(item, dropCode, depth + 1);
   }
   return out;
 }
@@ -75,6 +88,8 @@ export type ScrubbableEvent = {
   extra?: Json;
   contexts?: Json;
   tags?: Json;
+  transaction?: string;
+  spans?: ScrubbableSpan[];
   exception?: { values?: { value?: string; [key: string]: unknown }[] };
   breadcrumbs?: ScrubbableBreadcrumb[];
   [key: string]: unknown;
@@ -103,9 +118,23 @@ export function scrubBreadcrumb<T extends ScrubbableBreadcrumb>(crumb: T): T | n
   return out as T;
 }
 
+/** The Sentry span fields this module touches (what `beforeSendSpan` and a transaction's `spans` carry). */
+export type ScrubbableSpan = { description?: string; data?: Json; [key: string]: unknown };
+
+/** A span: its description is often "GET <address>", and its data holds the request address and query. Used by beforeSendSpan and for a transaction's spans. */
+export function scrubSpan<T extends ScrubbableSpan>(span: T): T {
+  const out: ScrubbableSpan = { ...span };
+  if (typeof out.description === "string") out.description = scrubUrl(out.description);
+  if (out.data) out.data = scrubValue(out.data) as Json;
+  return out as T;
+}
+
 export function scrubEvent<T extends ScrubbableEvent>(event: T): T | null {
   const out: ScrubbableEvent = { ...event };
   if (typeof out.message === "string") out.message = scrubText(out.message);
+  // A transaction is named after its route or address.
+  if (typeof out.transaction === "string") out.transaction = scrubUrl(out.transaction);
+  if (Array.isArray(out.spans)) out.spans = (out.spans as ScrubbableSpan[]).map((span) => scrubSpan(span));
 
   if (out.request) {
     const req: Json = { ...out.request };
