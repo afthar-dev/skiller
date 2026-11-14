@@ -100,3 +100,13 @@ test("@smoke the old app's addresses redirect permanently", async ({ request }) 
   expect(res.status()).toBe(308);
   expect(new URL(res.headers().location, "http://x").pathname).toBe("/sign-in");
 });
+
+test("@smoke source maps are not public", async ({ request }) => {
+  const html = await (await request.get("/")).text();
+  const scripts = [...html.matchAll(/<script[^>]+src="(\/_next\/static\/[^"]+\.js)"/g)].map((m) => m[1]);
+  expect(scripts.length, "the landing page loads built scripts").toBeGreaterThan(0);
+  for (const src of scripts.slice(0, 5)) {
+    const res = await request.get(`${src}.map`);
+    expect(res.status(), `${src}.map`).toBe(404);
+  }
+});

@@ -42,7 +42,8 @@ const nextConfig: NextConfig = {
 };
 
 // Source maps go to Sentry only when the owner has set SENTRY_AUTH_TOKEN (plus SENTRY_ORG and SENTRY_PROJECT). Without it the plain config is
-// used: the build does not need the token, does not talk to Sentry and reports no telemetry.
+// used: the build does not need the token, does not talk to Sentry and reports no telemetry. validateEnv requires all three variables together,
+// and the upload's own failure stops the build (no errorHandler). Logs are quiet only on a developer's machine: CI and production show them.
 export default process.env.SENTRY_AUTH_TOKEN
-  ? withSentryConfig(nextConfig, { silent: true, telemetry: false, widenClientFileUpload: true, sourcemaps: { deleteSourcemapsAfterUpload: true } })
+  ? withSentryConfig(nextConfig, { silent: !process.env.CI && process.env.VERCEL_ENV !== "production", telemetry: false, widenClientFileUpload: true, sourcemaps: { deleteSourcemapsAfterUpload: true } })
   : nextConfig;

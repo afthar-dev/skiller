@@ -52,6 +52,20 @@ describe("validateEnv", () => {
     expect(() => validateEnv({ ...ok, CSP_MODE: "off" })).toThrow(/CSP_MODE/);
   });
 
+  it("a Sentry token needs the organization and project too, so the upload cannot fail quietly", () => {
+    expect(() => validateEnv({ ...ok, SENTRY_AUTH_TOKEN: "t" })).toThrow(/SENTRY_ORG, SENTRY_PROJECT/);
+    expect(() => validateEnv({ ...ok, SENTRY_AUTH_TOKEN: "t", SENTRY_ORG: "o" })).toThrow(/SENTRY_PROJECT/);
+    expect(() => validateEnv({ ...ok, SENTRY_AUTH_TOKEN: "t", SENTRY_ORG: "o", SENTRY_PROJECT: "p" })).not.toThrow();
+    expect(() => validateEnv({ ...ok, SENTRY_ORG: "o" })).not.toThrow();
+  });
+
+  it("SITEMAP_CACHE_SECONDS must be a whole number, and at least 300 in production", () => {
+    expect(() => validateEnv({ ...ok, SITEMAP_CACHE_SECONDS: "0" })).not.toThrow();
+    expect(() => validateEnv({ ...ok, SITEMAP_CACHE_SECONDS: "soon" })).toThrow(/SITEMAP_CACHE_SECONDS/);
+    expect(() => validateEnv({ ...production, SITEMAP_CACHE_SECONDS: "0" })).toThrow(/SITEMAP_CACHE_SECONDS must be at least 300/);
+    expect(() => validateEnv({ ...production, SITEMAP_CACHE_SECONDS: "600" })).not.toThrow();
+  });
+
   it("rejects a media origin that is not an address", () => {
     expect(() => validateEnv({ ...ok, CSP_MEDIA_ORIGINS: "media.example.com" })).toThrow(/CSP_MEDIA_ORIGINS/);
   });
@@ -65,6 +79,7 @@ describe("validateEnv", () => {
 describe("findPublicSecrets", () => {
   it("flags secret-looking public names but not the DSN, the Razorpay key id or ordinary settings", () => {
     expect(findPublicSecrets({ NEXT_PUBLIC_RAZORPAY_KEY_SECRET: "1", NEXT_PUBLIC_API_KEY: "1", NEXT_PUBLIC_CSP_MODE: "1" }).sort()).toEqual(["NEXT_PUBLIC_API_KEY", "NEXT_PUBLIC_CSP_MODE", "NEXT_PUBLIC_RAZORPAY_KEY_SECRET"]);
+    expect(findPublicSecrets({ NEXT_PUBLIC_GRIEVANCE_OFFICER_EMAIL: "1" })).toEqual(["NEXT_PUBLIC_GRIEVANCE_OFFICER_EMAIL"]);
     expect(findPublicSecrets({ NEXT_PUBLIC_SENTRY_DSN: "1", NEXT_PUBLIC_RAZORPAY_KEY_ID: "1", NEXT_PUBLIC_SITE_URL: "1", NEXT_PUBLIC_E2E_HOOKS: "1", SSR_SHARED_SECRET: "1" })).toEqual([]);
   });
 });

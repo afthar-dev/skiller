@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { toOrigins, type CspMode } from "./lib/security/csp";
+import { SITEMAP_MIN_PRODUCTION_SECONDS, parseSitemapCacheSeconds } from "./lib/seo/cache-seconds";
 
 /**
  * Every environment variable the web app reads, checked once at build and again at start (next.config.ts calls validateEnv).
@@ -23,6 +24,10 @@ const schema = z.object({
   CSP_MEDIA_ORIGINS: list,
   CSP_STORAGE_ORIGINS: list,
   SENTRY_AUTH_TOKEN: z.string().optional(),
+  SENTRY_ORG: z.string().optional(),
+  SENTRY_PROJECT: z.string().optional(),
+  SITEMAP_CACHE_SECONDS: z.string().optional(),
+  ALLOW_DRAFT_LEGAL: z.string().optional(),
   GRIEVANCE_OFFICER_NAME: z.string().optional(),
   GRIEVANCE_OFFICER_EMAIL: z.string().optional(),
   VERCEL_ENV: z.string().optional(),
@@ -31,7 +36,19 @@ const schema = z.object({
 /** Names that carry a secret: they must never be NEXT_PUBLIC_, because Next puts those in the browser bundle. */
 const SECRET_WORDS = /SECRET|TOKEN|PASSWORD|PRIVATE|KEY|DATABASE_URL/;
 /** Server-only variables of this app. */
-const SERVER_ONLY = ["SSR_SHARED_SECRET", "SENTRY_AUTH_TOKEN", "CSP_MEDIA_ORIGINS", "CSP_STORAGE_ORIGINS", "CSP_MODE"];
+const SERVER_ONLY = [
+  "SSR_SHARED_SECRET",
+  "SENTRY_AUTH_TOKEN",
+  "SENTRY_ORG",
+  "SENTRY_PROJECT",
+  "CSP_MEDIA_ORIGINS",
+  "CSP_STORAGE_ORIGINS",
+  "CSP_MODE",
+  "GRIEVANCE_OFFICER_NAME",
+  "GRIEVANCE_OFFICER_EMAIL",
+  "ALLOW_DRAFT_LEGAL",
+  "SITEMAP_CACHE_SECONDS",
+];
 /** The one key that is meant for the browser: the Razorpay key id (a public identifier, not the secret). */
 const PUBLIC_KEY_ID = /_KEY_ID$/;
 
@@ -81,6 +98,20 @@ export function validateEnv(raw: Record<string, string | undefined>): ValidatedE
     if (missing.length) throw new Error(`Missing required environment variable ${missing.join(", ")} (required when VERCEL_ENV=production)`);
     for (const name of ["NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_SITE_URL"] as const) {
       if (!v[name].startsWith("https://")) throw new Error(`${name} must be an https:// address in production`);
+    }
+  }
+
+  // The source map upload needs all three; with only the token it would fail quietly and the maps could stay public.
+  if (v.SENTRY_AUTH_TOKEN && (!v.SENTRY_ORG || !v.SENTRY_PROJECT)) {
+    const missing = [!v.SENTRY_ORG && "SENTRY_ORG", !v.SENTRY_PROJECT && "SENTRY_PROJECT"].filter(Boolean).join(", ");
+    throw new Error(`Missing required environment variable ${missing} (required when SENTRY_AUTH_TOKEN is set)`);
+  }
+
+  if (v.SITEMAP_CACHE_SECONDS !== undefined) {
+    const seconds = parseSitemapCacheSeconds(v.SITEMAP_CACHE_SECONDS);
+    if (seconds === undefined) throw new Error("SITEMAP_CACHE_SECONDS must be a whole number of seconds");
+    if (production && seconds < SITEMAP_MIN_PRODUCTION_SECONDS) {
+      throw new Error(`SITEMAP_CACHE_SECONDS must be at least ${SITEMAP_MIN_PRODUCTION_SECONDS} when VERCEL_ENV=production (0 would make every sitemap request read the whole API uncached)`);
     }
   }
 

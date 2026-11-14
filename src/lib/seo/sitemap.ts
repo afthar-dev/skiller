@@ -4,6 +4,8 @@ import { publicFetch } from "@/lib/api/server";
 import { env } from "@/lib/env";
 import { loadLegalDoc } from "@/lib/legal/docs";
 import { LEGAL_SLUGS } from "@/lib/legal/parse";
+import { SITEMAP_REVALIDATE_SECONDS, sitemapCacheSeconds } from "./cache-seconds";
+import { isProductionDeployment } from "./is-indexable-host";
 
 /**
  * The sitemap is split by kind and by the API's 1,000-item pages (generateSitemaps). Ids look like `courses-0`, `courses-1`, `pages-0`.
@@ -12,14 +14,11 @@ import { LEGAL_SLUGS } from "@/lib/legal/parse";
 export const SITEMAP_KINDS = ["courses", "gigs", "profiles", "categories", "hashtags"] as const;
 export type SitemapKind = (typeof SITEMAP_KINDS)[number];
 
-/** Cached by the Next data cache; the feed is public data and an hour behind is fine. */
-export const SITEMAP_REVALIDATE_SECONDS = 3600;
+export { SITEMAP_REVALIDATE_SECONDS };
 
-/** The e2e site sets SITEMAP_CACHE_SECONDS=0 so a course seeded by one test is visible to the next; production never sets it. */
+/** The e2e site sets SITEMAP_CACHE_SECONDS=0 so a course seeded by one test is visible to the next. The production deployment ignores values under five minutes. */
 function cacheSeconds(): number {
-  const raw = process.env.SITEMAP_CACHE_SECONDS;
-  const n = Number(raw);
-  return raw !== undefined && raw !== "" && Number.isInteger(n) && n >= 0 ? n : SITEMAP_REVALIDATE_SECONDS;
+  return sitemapCacheSeconds(process.env.SITEMAP_CACHE_SECONDS, isProductionDeployment());
 }
 
 type SitemapPage = { items: { slug: string; updatedAt: string }[]; nextCursor: string | null };
