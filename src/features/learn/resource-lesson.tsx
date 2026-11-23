@@ -4,14 +4,11 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { friendlyMessage } from "@/lib/api";
+import { openDocument } from "@/lib/open-document";
 import { CompleteButton } from "./complete-button";
 import { useLesson } from "./queries";
 import type { LessonContent } from "./types";
 
-/** Opens a signed URL in a new tab; if the browser blocks the pop-up, goes there in this tab. */
-function open(url: string) {
-  if (!window.open(url, "_blank", "noopener")) window.location.assign(url);
-}
 
 /** A downloadable file. The link in the lesson lasts 5 minutes, so a stale one is replaced by a fresh read of the lesson first. */
 export function ResourceLesson({ lesson }: { lesson: LessonContent }) {
@@ -37,7 +34,7 @@ export function ResourceLesson({ lesson }: { lesson: LessonContent }) {
       }
       setBusy(false);
     }
-    open(url);
+    openDocument(url);
   }
 
   return (

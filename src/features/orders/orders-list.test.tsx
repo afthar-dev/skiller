@@ -42,6 +42,7 @@ function renderList() {
 }
 
 beforeEach(() => {
+  vi.unstubAllGlobals();
   get.mockReset();
   vi.restoreAllMocks();
 });
@@ -68,11 +69,15 @@ describe("OrdersList", () => {
     get.mockImplementation(async (path: string) =>
       path === "/v1/orders" ? page([order({})]) : { data: { url: "https://files.example/invoice.pdf?sig=abc", expiresInSec: 300, expiresAt: iso(0) }, response: { status: 200 } },
     );
-    const open = vi.spyOn(window, "open").mockReturnValue({} as Window);
+    // As a browser answers: the tab opens, and `noopener` would make the return value null, so the page must not ask for it that way.
+    const open = vi.spyOn(window, "open").mockImplementation((_u, _t, features) => (/noopener/.test(features ?? "") ? null : ({} as Window)));
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
     renderList();
     expect(get).not.toHaveBeenCalledWith("/v1/invoices/{id}/download", expect.anything());
     await userEvent.click(await screen.findByRole("button", { name: /download invoice/i }));
-    await waitFor(() => expect(open).toHaveBeenCalledWith("https://files.example/invoice.pdf?sig=abc", "_blank", "noopener"));
+    await waitFor(() => expect(open).toHaveBeenCalledWith("https://files.example/invoice.pdf?sig=abc", "_blank"));
+    expect(assign).not.toHaveBeenCalled();
     expect(get).toHaveBeenCalledWith("/v1/invoices/{id}/download", { params: { path: { id: "inv1" } } });
     expect(document.body.innerHTML).not.toContain("sig=abc");
     // A second tap asks again for a fresh link.

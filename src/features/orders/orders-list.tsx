@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Empty, ErrorState, Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { ApiError, friendlyMessage } from "@/lib/api";
+import { openDocument } from "@/lib/open-document";
 import { formatPaise } from "@/lib/money/format";
 import { fetchDocumentUrl, useOrders, type DocumentKind, type Order } from "./queries";
 import { RefundDialog } from "./refund-dialog";
@@ -31,10 +32,6 @@ const day = (iso: string) => {
   return Number.isNaN(d.getTime()) ? iso : when.format(d);
 };
 
-/** Opens a signed URL in a new tab; if the browser blocks the pop-up, goes there in this tab. */
-function openDocument(url: string) {
-  if (!window.open(url, "_blank", "noopener")) window.location.assign(url);
-}
 
 /** My orders: what was bought, what was paid, the invoice, the credit note once refunded, and a refund request while it is allowed. */
 export function OrdersList() {

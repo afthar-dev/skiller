@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Empty, ErrorState, Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { ApiError, friendlyMessage } from "@/lib/api";
+import { openDocument } from "@/lib/open-document";
 import { NameDialog } from "./name-dialog";
 import { fetchCertificateUrl, useCertificates, type Certificate } from "./queries";
 
@@ -15,10 +16,6 @@ const day = (iso: string) => {
   return Number.isNaN(d.getTime()) ? iso : when.format(d);
 };
 
-/** Opens a signed URL in a new tab; if the browser blocks the pop-up, goes there in this tab. */
-function openDocument(url: string) {
-  if (!window.open(url, "_blank", "noopener")) window.location.assign(url);
-}
 
 const STATUS: Record<Certificate["status"], string> = { VALID: "Valid", REVOKED: "Revoked", PENDING_NAME: "Needs your name" };
 
