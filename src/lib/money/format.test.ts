@@ -20,9 +20,16 @@ describe("formatPaise", () => {
   });
   it("rejects anything that is not a whole number of paise", () => {
     expect(() => formatPaise("12.5")).toThrow();
-    expect(() => formatPaise("-5")).toThrow();
+    expect(() => formatPaise("--5")).toThrow();
+    expect(() => formatPaise("-")).toThrow();
     expect(() => formatPaise("")).toThrow();
     expect(() => formatPaise("1e3")).toThrow();
+  });
+  it("shows a minus sign for negative amounts instead of throwing", () => {
+    expect(formatPaise("-5000")).toBe("-₹50");
+    expect(formatPaise("-123400")).toBe("-₹1,234");
+    expect(formatPaise("-5")).toBe("-₹0.05");
+    expect(formatPaise("-0")).toBe("₹0");
   });
 });
 

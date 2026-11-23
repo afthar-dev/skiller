@@ -6,7 +6,12 @@ const ZERO = BigInt(0);
 const HUNDRED = BigInt(100);
 
 export function formatPaise(paise: string, opts: { free?: boolean } = {}): string {
-  if (!/^\d+$/.test(paise)) throw new Error(`Not an amount in paise: ${JSON.stringify(paise)}`);
+  if (!/^-?\d+$/.test(paise)) throw new Error(`Not an amount in paise: ${JSON.stringify(paise)}`);
+  // A net movement can be negative (platform-funded discounts, refund reversals): format the magnitude and put the sign in front.
+  if (paise.startsWith("-")) {
+    const magnitude = paise.slice(1);
+    return /[1-9]/.test(magnitude) ? `-${formatPaise(magnitude)}` : formatPaise("0", opts);
+  }
   const total = BigInt(paise);
   if (total === ZERO && opts.free) return "Free";
   const rupees = (total / HUNDRED).toString();

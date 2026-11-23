@@ -402,6 +402,13 @@ describe("finance", () => {
     expect(screen.getByText(/<script>x<\/script>/)).toBeInTheDocument();
   });
 
+  it("renders negative platform revenue and tax (net movement) with a minus sign instead of crashing", async () => {
+    routes({ "GET /v1/admin/finance/summary": () => ok({ ...summary, platformRevenuePaise: "-5000", taxPayablePaise: "-180000" }), "GET /v1/admin/finance/reconciliation": () => ok({ items: [], nextCursor: null }) });
+    renderWithClient(<FinancePage />);
+    expect(await screen.findByText("-₹50")).toBeInTheDocument();
+    expect(screen.getByText("-₹1,800")).toBeInTheDocument();
+  });
+
   it("runs a reconciliation only after confirming, once", async () => {
     routes({
       "GET /v1/admin/finance/summary": () => ok(summary),
