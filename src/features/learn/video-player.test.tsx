@@ -126,6 +126,24 @@ describe("VideoPlayer", () => {
     expect(playback.value.refresh).toHaveBeenCalled();
   });
 
+  it("recovers when Retry is pressed after a fatal playback error: the video returns and loads the new manifest", async () => {
+    playback.value.refresh.mockImplementation(async () => {
+      playback.value = { ...playback.value, manifestUrl: "https://cdn.test/m2.m3u8?token=t2" };
+    });
+    render(<VideoPlayer {...props} />);
+    await waitFor(() => expect(hls.instances).toHaveLength(1));
+    const { ERROR } = hls.FakeHls.Events;
+    act(() => hls.instances[0].handlers[ERROR](ERROR, { fatal: true, type: "otherError" }));
+    expect(screen.getByText("The video stopped loading.")).toBeInTheDocument();
+    expect(document.querySelector("video")).toBeNull();
+
+    await act(async () => screen.getByRole("button", { name: "Retry" }).click());
+    await waitFor(() => expect(document.querySelector("video")).not.toBeNull());
+    await waitFor(() => expect(hls.instances.at(-1)?.loadSource).toHaveBeenCalledWith("https://cdn.test/m2.m3u8?token=t2"));
+    expect(hls.instances.at(-1)?.attachMedia).toHaveBeenCalledWith(document.querySelector("video"));
+    expect(screen.queryByText("The video stopped loading.")).not.toBeInTheDocument();
+  });
+
   it("reports play, pause, seek end and end to the heartbeat when progress is tracked", async () => {
     render(<VideoPlayer {...props} />);
     const video = document.querySelector("video") as HTMLVideoElement;

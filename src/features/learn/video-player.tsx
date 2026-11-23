@@ -51,6 +51,14 @@ export function VideoPlayer({ lessonId, assetId, startAt, track, onProgress }: P
   const native = useRef(false);
   const [unsupported, setUnsupported] = useState(false);
   const [broken, setBroken] = useState(false);
+  // Bumped by Retry: the effect below must run again even if the new grant happens to carry the same URL.
+  const [attempt, setAttempt] = useState(0);
+
+  /** Retry: bring the <video> back first (the effect needs the element), then fetch a fresh grant and load from it. */
+  function retry() {
+    setBroken(false);
+    void Promise.resolve(refresh()).finally(() => setAttempt((n) => n + 1));
+  }
 
   useEffect(() => {
     const video = videoRef.current;
@@ -123,11 +131,11 @@ export function VideoPlayer({ lessonId, assetId, startAt, track, onProgress }: P
       resumePlaying.current = !video.paused;
       instance?.destroy();
     };
-  }, [manifestUrl, onDenied, onHealthy]);
+  }, [manifestUrl, attempt, onDenied, onHealthy]);
 
-  if (error) return <ErrorState error={error} onRetry={() => void refresh()} />;
+  if (error) return <ErrorState error={error} onRetry={retry} />;
   if (unsupported) return <PlayerMessage text="This browser cannot play this video. Try another browser." />;
-  if (broken) return <PlayerMessage text="The video stopped loading." onRetry={() => void refresh()} />;
+  if (broken) return <PlayerMessage text="The video stopped loading." onRetry={retry} />;
 
   return (
     <div className="relative overflow-hidden rounded-xl bg-black">
