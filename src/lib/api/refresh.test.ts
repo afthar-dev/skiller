@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAccessToken, setAccessToken } from "./token";
-import { onSessionLost, refreshSession, resetRefreshForTests } from "./refresh";
+import { onIdentityChanged, onSessionLost, refreshSession, resetRefreshForTests } from "./refresh";
+
+/** An unsigned JWT-shaped token carrying only the subject, as the API issues (sub is the user id). */
+const tokenFor = (sub: string) => `h.${btoa(JSON.stringify({ sub, sid: "s" })).replace(/=+$/, "")}.sig`;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -69,5 +72,28 @@ describe("refreshSession", () => {
     expect(await Promise.all([refreshSession(), refreshSession()])).toEqual([null, null]);
     expect(lost).toHaveBeenCalledTimes(1);
     expect(getAccessToken()).toBeNull();
+  });
+
+  it("when another tab switched the account, the refresh hands back another user: no token is kept or returned, and listeners hear of it", async () => {
+    const changed = vi.fn();
+    const lost = vi.fn();
+    onIdentityChanged(changed);
+    onSessionLost(lost);
+    setAccessToken(tokenFor("userA"));
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, { accessToken: tokenFor("userB") })));
+    expect(await refreshSession()).toBeNull();
+    expect(getAccessToken()).toBeNull();
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(lost).not.toHaveBeenCalled();
+  });
+
+  it("keeps a refreshed token of the same user", async () => {
+    const changed = vi.fn();
+    onIdentityChanged(changed);
+    setAccessToken(tokenFor("userA"));
+    const next = tokenFor("userA") + "2";
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, { accessToken: next })));
+    expect(await refreshSession()).toBe(next);
+    expect(changed).not.toHaveBeenCalled();
   });
 });

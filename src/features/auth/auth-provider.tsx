@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ApiError, api, onSessionLost, refreshSession, setAccessToken, unwrap } from "@/lib/api";
+import { ApiError, api, onIdentityChanged, onSessionLost, refreshSession, setAccessToken, unwrap } from "@/lib/api";
 import { emitSessionEnded } from "./session-events";
 import { SessionContext, type Me, type Session } from "./use-session";
 
@@ -43,9 +43,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const statusRef = useRef(status);
+  const meRef = useRef(me);
   const pathRef = useRef(pathname);
   useEffect(() => {
     statusRef.current = status;
+    meRef.current = me;
     pathRef.current = pathname;
   });
   const redirected = useRef(false);
@@ -64,6 +66,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
       const data = unwrap(await api.GET("/v1/me")) as Me;
+      // Signed in here (not just restored on load) as someone new: tell the other tabs, which may still hold another member's state.
+      if (!withRefresh && meRef.current?.user.id !== data.user.id) channel.current?.postMessage(`signed-in:${data.user.id}`);
       redirected.current = false;
       setSignedOutFrom(null);
       setMe(data);
@@ -99,6 +103,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient, router],
   );
 
+  // The account under this tab changed (another tab signed in as someone else): nothing this tab holds belongs to the new member, so forget
+  // it all and start over from a clean page.
+  const restart = useCallback(() => {
+    endSession(false);
+    if (typeof window !== "undefined") window.location.reload();
+  }, [endSession]);
+
   // Restore the session once on load.
   useEffect(() => {
     if (started.current) return;
@@ -113,19 +124,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [endSession]);
 
-  // Sign out in this tab when another tab signs out.
+  // A refresh that returned another user's token: the shared refresh cookie was switched under this tab.
+  useEffect(() => {
+    return onIdentityChanged(() => {
+      if (statusRef.current === "signedIn") restart();
+    });
+  }, [restart]);
+
+  // Sign out in this tab when another tab signs out, and start over when another tab signs in as someone else.
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
     const bc = new BroadcastChannel(CHANNEL);
     channel.current = bc;
     bc.onmessage = (event) => {
       if (event.data === "signed-out" && statusRef.current === "signedIn") endSession(true);
+      const signedIn = typeof event.data === "string" ? /^signed-in:(.+)$/.exec(event.data) : null;
+      if (!signedIn) return;
+      if (statusRef.current === "signedIn" && meRef.current?.user.id !== signedIn[1]) restart();
+      else if (statusRef.current === "signedOut") void load(true);
     };
     return () => {
       bc.close();
       channel.current = null;
     };
-  }, [endSession]);
+  }, [endSession, restart, load]);
 
   const signOut = useCallback(async () => {
     // From here on this is a deliberate sign-out, not a lost session: even if the server already ended the session

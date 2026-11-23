@@ -16,6 +16,8 @@ const refresh = vi.fn();
 const get = vi.fn();
 const post = vi.fn();
 let lostCb: (() => void) | null = null;
+let identityCb: (() => void) | null = null;
+const reload = vi.fn();
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return {
@@ -23,6 +25,12 @@ vi.mock("@/lib/api", async () => {
     api: { GET: (...a: unknown[]) => get(...a), POST: (...a: unknown[]) => post(...a) },
     refreshSession: () => refresh(),
     setAccessToken: vi.fn(),
+    onIdentityChanged: (cb: () => void) => {
+      identityCb = cb;
+      return () => {
+        identityCb = null;
+      };
+    },
     onSessionLost: (cb: () => void) => {
       lostCb = cb;
       return () => {
@@ -55,6 +63,7 @@ function Probe() {
         {String(s.can("admin.users.read"))}/{String(s.can("nope"))}
       </span>
       <button onClick={() => void s.signOut()}>out</button>
+      <button onClick={() => void s.reload()}>reload</button>
     </div>
   );
 }
@@ -109,6 +118,9 @@ beforeEach(() => {
   toastError.mockReset();
   path = "/learning";
   lostCb = null;
+  identityCb = null;
+  reload.mockReset();
+  vi.stubGlobal("location", { ...window.location, reload, search: "" });
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -143,6 +155,47 @@ describe("AuthProvider", () => {
     act(() => other.postMessage("signed-out"));
     await waitFor(() => expect(status()).toHaveTextContent("signedOut"));
     expect(replace).toHaveBeenCalledTimes(1);
+    other.close();
+  });
+
+  it("another tab signing in as a different user ends this tab's session and reloads; the same user changes nothing", async () => {
+    refresh.mockResolvedValue("tok");
+    get.mockResolvedValue({ data: me, response: { status: 200 } });
+    mount();
+    await waitFor(() => expect(status()).toHaveTextContent("signedIn"));
+    const other = new BroadcastChannel("skiller-auth");
+    act(() => other.postMessage("signed-in:u1"));
+    expect(reload).not.toHaveBeenCalled();
+    expect(status()).toHaveTextContent("signedIn");
+    act(() => other.postMessage("signed-in:u2"));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(status()).toHaveTextContent("signedOut");
+    other.close();
+  });
+
+  it("a refresh that hands back another user (the cookie was switched in another tab) clears this tab and reloads", async () => {
+    refresh.mockResolvedValue("tok");
+    get.mockResolvedValue({ data: me, response: { status: 200 } });
+    mount();
+    await waitFor(() => expect(status()).toHaveTextContent("signedIn"));
+    expect(identityCb).not.toBeNull();
+    act(() => identityCb?.());
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(status()).toHaveTextContent("signedOut");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("signing in here tells the other tabs who signed in", async () => {
+    refresh.mockResolvedValue(null);
+    get.mockResolvedValue({ data: me, response: { status: 200 } });
+    const seen = vi.fn();
+    const other = new BroadcastChannel("skiller-auth");
+    other.onmessage = (e) => seen(e.data);
+    mount();
+    await waitFor(() => expect(status()).toHaveTextContent("signedOut"));
+    expect(seen).not.toHaveBeenCalled();
+    act(() => screen.getByText("reload").click());
+    await waitFor(() => expect(seen).toHaveBeenCalledWith("signed-in:u1"));
     other.close();
   });
 
