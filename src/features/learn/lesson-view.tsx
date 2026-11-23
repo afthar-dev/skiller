@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { Empty, ErrorState, Loading } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
@@ -10,16 +11,23 @@ import { isNoAccess } from "./access";
 import { ArticleLesson } from "./article-lesson";
 import { NoCourseAccess } from "./no-course-access";
 import { nextLesson, previousLesson } from "./next-lesson";
-import { useLearnCourse, useLesson, useRefreshProgress } from "./queries";
+import { learnKeys, useLearnCourse, useLesson, useRefreshProgress } from "./queries";
 import { QaThread } from "./qa-thread";
 import { SignInPrompt } from "./sign-in-prompt";
 import { QuizView } from "./quiz-view";
 import { ResourceLesson } from "./resource-lesson";
-import type { LessonContent, LessonRef } from "./types";
+import type { LessonContent, LessonRef, ProgressResult } from "./types";
 import { VideoPlayer, resumePosition } from "./video-player";
+
+function rememberProgress(queryClient: QueryClient, lessonId: string, result: ProgressResult) {
+  queryClient.setQueryData<LessonContent>(learnKeys.lesson(lessonId), (cached) =>
+    cached ? { ...cached, progress: { ...cached.progress, positionSec: result.positionSec, completed: cached.progress.completed || result.completed } } : cached,
+  );
+}
 
 function Body({ lesson, track }: { lesson: LessonContent; track: boolean }) {
   const refresh = useRefreshProgress(lesson.courseSlug);
+  const queryClient = useQueryClient();
   const reported = useRef(lesson.progress.completed);
   switch (lesson.type) {
     case "VIDEO":
@@ -31,6 +39,8 @@ function Body({ lesson, track }: { lesson: LessonContent; track: boolean }) {
           startAt={resumePosition(lesson.progress.positionSec, lesson.durationSec, lesson.progress.completed)}
           track={track}
           onProgress={(result) => {
+            // Keep the cached lesson current, so coming back to it (previous / next lesson) resumes where the last heartbeat left off.
+            rememberProgress(queryClient, lesson.id, result);
             // The API completes a video at 90% watched; the lists change once, when it does.
             if (result.completed && !reported.current) {
               reported.current = true;

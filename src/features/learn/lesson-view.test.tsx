@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const get = vi.fn();
@@ -7,7 +8,14 @@ vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, api: { GET: (...a: unknown[]) => get(...a), POST: vi.fn() } };
 });
-vi.mock("./video-player", () => ({ VideoPlayer: () => <div data-testid="player" />, resumePosition: () => 0 }));
+vi.mock("./video-player", () => ({
+  VideoPlayer: (props: { startAt: number; onProgress?: (r: unknown) => void }) => (
+    <div data-testid="player" data-start-at={props.startAt}>
+      <button onClick={() => props.onProgress?.({ positionSec: 390, watchedSec: 390, completed: false, courseProgressPct: 10 })}>heartbeat</button>
+    </div>
+  ),
+  resumePosition: (positionSec: number) => positionSec,
+}));
 
 import { LessonView } from "./lesson-view";
 
@@ -57,6 +65,26 @@ const renderView = (props: { preview?: boolean; visitor?: boolean } = {}) =>
   );
 
 beforeEach(() => get.mockReset());
+
+describe("LessonView resume position", () => {
+  it("comes back to a video at the position the last heartbeat reported, not the one from the first load", async () => {
+    get.mockImplementation(async (path: string) =>
+      path === "/v1/learn/lessons/{id}" ? ok({ ...lessonBody, type: "VIDEO", videoAssetId: "a1", durationSec: 600, progress: { positionSec: 0, completed: false } }) : path === "/v1/learn/lessons/{id}/questions" ? ok({ items: [], nextCursor: null }) : ok(tree),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = () => (
+      <QueryClientProvider client={client}>
+        <LessonView slug="intro" lessonId="l2" />
+      </QueryClientProvider>
+    );
+    const first = render(view());
+    expect((await screen.findByTestId("player")).dataset.startAt).toBe("0");
+    await userEvent.click(screen.getByRole("button", { name: "heartbeat" }));
+    first.unmount();
+    render(view());
+    expect((await screen.findByTestId("player")).dataset.startAt).toBe("390");
+  });
+});
 
 describe("LessonView", () => {
   it.each([
