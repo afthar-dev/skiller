@@ -24,6 +24,17 @@ export const legacyRedirects: readonly Redirect[] = [
   { source: "/withdrawals/:path*", destination: "/studio/earnings", permanent: true },
   { source: "/posts/:path*", destination: "/reels", permanent: true },
   { source: "/feed", destination: "/reels", permanent: true },
+
+  // Links the backend writes into notifications and e-mails (stored ones keep them for ever): each lands on the page that shows what it is about.
+  { source: "/orders/:id", destination: "/settings/orders", permanent: true },
+  { source: "/me/certificates", destination: "/settings/certificates", permanent: true },
+  { source: "/me", destination: "/home", permanent: true },
+  { source: "/admin/courses/review-queue", destination: "/admin/courses/review", permanent: true },
+  { source: "/admin/finance/reconciliation", destination: "/admin/finance", permanent: true },
+  { source: "/admin/orders/:id", destination: "/admin/orders", permanent: true },
+  { source: "/studio/courses/:id/questions", destination: "/studio/courses/:id/analytics", permanent: true },
+  { source: "/studio/courses/:id/reviews", destination: "/studio/courses/:id/analytics", permanent: true },
+  { source: "/courses/:slug/reviews", destination: "/courses/:slug", permanent: true },
 ];
 
 /**
