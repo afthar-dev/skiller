@@ -10,8 +10,9 @@ const flagOf = (value: string | null) => FLAGS.find((f) => f === value);
 
 /** `/admin/payout-accounts`: accounts sellers withdraw to, masked. A held account stays held until finance clears its flag. */
 export function PayoutAccountsList() {
-  const url = useUrlFilters([] as const);
-  const query = usePayoutAccounts({}, url.cursor);
+  const url = useUrlFilters(["flagged"] as const);
+  const flaggedOnly = url.values.flagged === "true";
+  const query = usePayoutAccounts(flaggedOnly ? { flagged: "true" } : {}, url.cursor);
   const clear = useClearFlag();
   const [target, setTarget] = useState<PayoutAccount | null>(null);
 
@@ -59,6 +60,12 @@ export function PayoutAccountsList() {
   const flag = target ? flagOf(target.reviewFlag) : undefined;
   return (
     <AdminPage title="Payout accounts" description="Bank and UPI accounts, masked. Clear a flag only after checking the account.">
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="outline" onClick={() => url.set({ flagged: flaggedOnly ? undefined : "true" })}>
+          {flaggedOnly ? "Show all accounts" : "Show flagged only"}
+        </Button>
+        {flaggedOnly && <span className="text-sm text-muted-foreground">Only accounts held for review.</span>}
+      </div>
       <DataTable label="Payout accounts" columns={columns} rowKey={(a) => a.id} query={query} cursor={url.cursor} onCursor={url.setCursor} empty={{ title: "No payout accounts" }} />
       {target && flag && (
         <ConfirmDialog

@@ -239,6 +239,16 @@ describe("payouts", () => {
 describe("payout accounts", () => {
   const account = (over: Record<string, unknown> = {}) => ({ id: "pa1", type: "BANK", status: "VERIFIED", holderName: "Ada Lovelace", ifsc: "HDFC0001", accountLast4: "1234", vpaMasked: null, panLast4: "567F", panNameMatch: false, failureReason: null, verifiedAt: null, cooldownEndsAt: "2026-01-01T00:00:00.000Z", underReview: true, createdAt: "2026-01-01T00:00:00.000Z", ownerType: "USER", ownerId: "u9", reviewFlag: "NAME_MISMATCH", ...over });
 
+  it("honors ?flagged=true (the notification link) by asking the API for held accounts only, and can switch back to all", async () => {
+    url = "/admin/payout-accounts?flagged=true";
+    routes({ "GET /v1/admin/payout-accounts": () => ok({ items: [account()], nextCursor: null }) });
+    renderWithClient(<PayoutAccountsList />);
+    await screen.findByText("Bank HDFC0001 ••••1234");
+    expect(api.GET).toHaveBeenCalledWith("/v1/admin/payout-accounts", { params: { query: { flagged: "true" } } });
+    await userEvent.click(screen.getByRole("button", { name: "Show all accounts" }));
+    expect(push).toHaveBeenCalledWith("/admin/payout-accounts");
+  });
+
   it("clears a flag after a confirm, with an optional note", async () => {
     routes({
       "GET /v1/admin/payout-accounts": () => ok({ items: [account(), account({ id: "pa2", holderName: "Grace", reviewFlag: null })], nextCursor: null }),
