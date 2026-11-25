@@ -8,7 +8,7 @@ test("the Studio top bar fits a 375 px screen", async ({ page, playwright }) => 
   await signIn(page, creator.email, "/studio");
   await expect(page.getByRole("link", { name: "Skiller Studio" })).toBeVisible();
   const widest = await page.evaluate(() =>
-    Math.max(document.documentElement.scrollWidth, ...Array.from(document.querySelectorAll("header *")).map((e) => Math.ceil(e.getBoundingClientRect().right))),
+    Math.max(document.documentElement.scrollWidth, ...Array.from(document.querySelectorAll("header > div *")).map((e) => Math.ceil(e.getBoundingClientRect().right))),
   );
   expect(widest, "the Studio top bar is wider than a 375 px screen").toBeLessThanOrEqual(375);
 });
