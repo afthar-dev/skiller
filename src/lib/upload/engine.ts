@@ -175,6 +175,16 @@ export class UploadEngine {
     }
   }
 
+  /**
+   * A session ended: stop every upload and forget every slot, without telling the API (the token is gone; unfinished uploads expire on their
+   * own). An aborted upload never runs its `onReady`, so nothing is attached under the next member's token.
+   */
+  reset(): void {
+    this.dispose();
+    this.fingerprints.clear();
+    this.store.resetAll();
+  }
+
   /** Stops everything, including the polling (the screen that owned this engine is gone). */
   dispose(): void {
     for (const ctl of this.jobs.values()) ctl.abort();

@@ -40,6 +40,13 @@ export class UploadStore {
     if (this.slots.delete(slot)) this.emit();
   }
 
+  /** Empties every slot (a session ended: nothing here belongs to whoever is next). */
+  resetAll(): void {
+    if (this.slots.size === 0) return;
+    this.slots.clear();
+    this.emit();
+  }
+
   subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener);
     return () => {

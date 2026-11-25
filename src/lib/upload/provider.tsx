@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { onSessionEnded } from "@/features/auth";
 import { UploadEngine } from "./engine";
 
 const UploadContext = createContext<UploadEngine | null>(null);
@@ -14,6 +15,8 @@ export function UploadProvider({ children, engine }: { children: ReactNode; engi
   const [current] = useState(() => engine ?? new UploadEngine());
   // dispose() only stops running work, so the engine stays usable if React runs this effect twice (strict mode).
   useEffect(() => () => current.dispose(), [current]);
+  // Whatever was being sent, and every finished slot (a reel waiting to be posted), belongs to the member who left.
+  useEffect(() => onSessionEnded(() => current.reset()), [current]);
   useEffect(() => {
     // Closing the tab mid-upload loses what was sent since the last finished part, so ask first. Only while bytes are actually going up.
     const ask = (event: BeforeUnloadEvent) => {

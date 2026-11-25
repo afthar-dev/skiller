@@ -1,6 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { UploadEngine } from "./engine";
+import { emitSessionEnded } from "@/features/auth/session-events";
 import { UploadProvider } from "./provider";
 
 const beforeUnload = () => {
@@ -23,6 +24,17 @@ describe("UploadProvider", () => {
 
     act(() => engine.store.set("a", { state: "uploading" }));
     act(() => engine.store.reset("a"));
+    expect(beforeUnload().defaultPrevented).toBe(false);
+  });
+
+  it("forgets every slot and stops the work when a session ends, so the next member starts clean", () => {
+    const engine = new UploadEngine();
+    render(<UploadProvider engine={engine}>x</UploadProvider>);
+    act(() => engine.store.set("studio-new-reel", { state: "ready", progress: 1, assetId: "a1" }));
+    act(() => engine.store.set("lesson-1-video", { state: "uploading", progress: 0.3 }));
+    act(() => emitSessionEnded());
+    expect(engine.store.get("studio-new-reel").state).toBe("idle");
+    expect(engine.store.get("lesson-1-video").state).toBe("idle");
     expect(beforeUnload().defaultPrevented).toBe(false);
   });
 
