@@ -23,13 +23,15 @@ export function LearnShell({ slug, children }: { slug: string; children: ReactNo
   const [open, setOpen] = useState(false);
 
   if (course.isPending) return <Loading label="Loading your course" />;
-  if (course.isError) {
+  // A failed refetch keeps the course on screen (the lesson in it may be playing); losing access is still shown.
+  if (course.isError && (!course.data || isNoAccess(course.error))) {
     return (
       <div className="mx-auto w-full max-w-3xl px-4 py-6">
         {isNoAccess(course.error) ? <NoCourseAccess slug={slug} /> : <ErrorState error={course.error} onRetry={() => void course.refetch()} />}
       </div>
     );
   }
+  if (!course.data) return <Loading label="Loading your course" />;
   const { course: info, sections } = course.data;
   const outline = <CurriculumNav slug={slug} course={course.data} currentId={lessonId} onNavigate={() => setOpen(false)} />;
 

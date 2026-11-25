@@ -18,7 +18,7 @@ export function ResumeCourse({ slug }: { slug: string }) {
     if (target) router.replace(`/learn/${slug}/lessons/${target.id}`);
   }, [target, slug, router]);
 
-  if (course.isError) {
+  if (course.isError && (!course.data || isNoAccess(course.error))) {
     return isNoAccess(course.error) ? <NoCourseAccess slug={slug} /> : <ErrorState error={course.error} onRetry={() => void course.refetch()} />;
   }
   if (course.data && !target) return <Empty title="No lessons yet" hint="The author has not added lessons to this course." />;

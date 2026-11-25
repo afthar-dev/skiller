@@ -88,7 +88,8 @@ export function LessonView({ slug, lessonId, preview = false, visitor = false }:
   const course = useLearnCourse(slug, { enabled: !preview });
 
   if (lesson.isPending) return <Loading label="Loading the lesson" />;
-  if (lesson.isError) {
+  // A failed refetch of a lesson already on screen keeps it (and its playing video); only a lesson never loaded shows the error.
+  if (lesson.isError && !lesson.data) {
     // A visitor (no session) who opened a lesson that is not a free preview: the API says 401 or 403, and either way the answer is to sign in.
     if (lesson.error instanceof ApiError && (lesson.error.status === 401 || (visitor && lesson.error.status === 403))) {
       return <SignInPrompt next={preview ? `/courses/${slug}/preview/${lessonId}` : `/learn/${slug}/lessons/${lessonId}`} />;
@@ -96,6 +97,7 @@ export function LessonView({ slug, lessonId, preview = false, visitor = false }:
     return isNoAccess(lesson.error) ? <NoCourseAccess slug={slug} /> : <ErrorState error={lesson.error} onRetry={() => void lesson.refetch()} />;
   }
   const content = lesson.data;
+  if (!content) return <Loading label="Loading the lesson" />;
   const tree = !preview && course.data ? course.data : null;
   const prev = tree ? previousLesson(tree, content.id) : null;
   const next = tree ? nextLesson(tree, content.id) : null;

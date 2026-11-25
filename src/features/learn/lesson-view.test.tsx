@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -83,6 +83,27 @@ describe("LessonView resume position", () => {
     first.unmount();
     render(view());
     expect((await screen.findByTestId("player")).dataset.startAt).toBe("390");
+  });
+});
+
+describe("LessonView background refetch", () => {
+  it("keeps the open lesson on screen when a later refetch fails", async () => {
+    let fail = false;
+    get.mockImplementation(async (path: string) =>
+      fail ? failure(500, "INTERNAL") : path === "/v1/learn/lessons/{id}" ? ok(lessonBody) : path === "/v1/learn/lessons/{id}/questions" ? ok({ items: [], nextCursor: null }) : ok(tree),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LessonView slug="intro" lessonId="l2" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Second" })).toBeInTheDocument();
+    fail = true;
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["me", "learning"] });
+    });
+    expect(screen.getByRole("heading", { name: "Second" })).toBeInTheDocument();
   });
 });
 
