@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/features/auth";
 import { useLearnCourse } from "@/features/learn";
-import { ApiError, api, friendlyMessage, unwrap } from "@/lib/api";
+import { ApiError, api, friendlyMessage, getAccessToken, unwrap } from "@/lib/api";
 import { refreshCoursePage } from "./refresh-course";
 
 export const REVIEW_MAX = 2000;
@@ -34,7 +34,7 @@ function Editor({ slug, existing }: { slug: string; existing: Mine | null }) {
       queryClient.setQueryData(mineKey(slug), review);
       // The course page is cached on the server; expire it so the new rating and review show at once. Best effort: the review is already saved.
       try {
-        await refreshCoursePage(slug);
+        await refreshCoursePage(slug, getAccessToken());
       } catch {
         // The page catches up when the cache window ends.
       }

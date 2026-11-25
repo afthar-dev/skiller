@@ -3,7 +3,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/features/auth";
 import type { Me } from "@/features/auth";
-import { api, unwrap } from "@/lib/api";
+import { api, getAccessToken, unwrap } from "@/lib/api";
 import { refreshPublicProfile } from "./refresh-profile";
 import type { OwnProfile, ProfilePatch, ProfileSection, PublicProfile, SectionBody } from "./types";
 
@@ -36,7 +36,7 @@ export function useProfile(handle: string | undefined, enabled = true) {
 /** The server caches public profiles for a minute; an edit expires the copy so the owner's next look at their page shows it. Best effort: the save already worked. */
 async function expirePublicCopy(handle: string): Promise<void> {
   try {
-    await refreshPublicProfile(handle);
+    await refreshPublicProfile(handle, getAccessToken());
   } catch {
     // The page catches up when the cache window ends.
   }
