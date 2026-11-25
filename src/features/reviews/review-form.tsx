@@ -24,7 +24,8 @@ function Editor({ slug, existing }: { slug: string; existing: Mine | null }) {
   const [body, setBody] = useState(existing?.body ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const length = Array.from(body).length;
+  // UTF-16 units, as the API counts them (an emoji is two): a code-point count would let through text the API refuses.
+  const length = body.length;
 
   const save = useMutation({
     mutationFn: async () =>

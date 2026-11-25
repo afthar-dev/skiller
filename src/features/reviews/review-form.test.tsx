@@ -93,6 +93,19 @@ describe("ReviewForm", () => {
     expect(put).not.toHaveBeenCalled();
   });
 
+  it("counts UTF-16 units like the API, so 1001 emoji (2002 units) are refused here", async () => {
+    serve();
+    renderForm();
+    const box = await screen.findByLabelText("Your review (optional)");
+    await userEvent.click(box);
+    await userEvent.paste("😀".repeat(1001));
+    expect(screen.getByText("2002 / 2000")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "5 stars" }));
+    await userEvent.click(screen.getByRole("button", { name: "Post review" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/2000 characters/i);
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it("shows an existing review for editing, with the creator's reply as text", async () => {
     serve({ review: mine({ reply: "Thanks for <i>the kind</i> words", hidden: true }) });
     const { container } = renderForm();
