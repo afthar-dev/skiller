@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The metadata audit: every public route has its own title and description, a canonical address, Open Graph and Twitter tags, and the
@@ -81,9 +81,17 @@ const rows: Row[] = [
   { route: "/search/reels", meta: async () => (await import("./search/reels/page")).metadata, canonical: "/search/reels", robots: "noindex-follow" },
 ];
 
+vi.setConfig({ testTimeout: 30_000 });
+
 const titleText = (m: Metadata) => (typeof m.title === "string" ? m.title : m.title && "absolute" in m.title ? m.title.absolute : String(m.title));
 
 describe("public page metadata", () => {
+  // Each row imports a whole page module the first time; on a loaded machine the cold import of the first rows outlasted the 5 s default
+  // (WEB-14). Import them all once up front, with room, so the rows themselves only read metadata.
+  beforeAll(async () => {
+    await Promise.all(rows.map((r) => r.meta().catch(() => undefined)));
+  }, 120_000);
+
   for (const row of rows) {
     it(`${row.route}: title, description, canonical, Open Graph, Twitter and robots`, async () => {
       const m = await row.meta();
