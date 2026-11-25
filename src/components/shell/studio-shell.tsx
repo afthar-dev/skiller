@@ -90,13 +90,17 @@ export function StudioShell({ children }: { children: ReactNode }) {
 
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden">
         <div className="flex h-14 items-center justify-between px-4">
-          <Link href="/studio" aria-label="Skiller Studio" className={cn("flex items-center gap-2 rounded-md", focusRing)}>
+          <Link href="/studio" aria-label="Skiller Studio" className={cn("flex min-w-0 items-center gap-2 rounded-md", focusRing)}>
             <Logo size="sm" />
             <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Studio</span>
           </Link>
           <div className="flex items-center gap-1">
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/home">Back to Skiller</Link>
+            {/* An arrow alone below sm: the words would push the bar past a 375 px screen. */}
+            <Button asChild variant="ghost" size="sm" className="max-sm:size-9 max-sm:px-0">
+              <Link href="/home" aria-label="Back to Skiller">
+                <ArrowLeft className="size-4 sm:hidden" aria-hidden />
+                <span className="max-sm:sr-only">Back to Skiller</span>
+              </Link>
             </Button>
             <NotificationsBell />
             <ThemeToggle />
