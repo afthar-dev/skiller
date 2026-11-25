@@ -11,4 +11,4 @@ export { StepUpDialog, requestStepUp } from "./step-up-dialog";
 export { E2eHook } from "./e2e-hook";
 export { getChallenge, setChallenge, subscribeChallenge } from "./challenge-store";
 export type { Challenge } from "./challenge-store";
-export { onSessionEnded } from "./session-events";
+export { emitSessionEnded, onSessionEnded } from "./session-events";

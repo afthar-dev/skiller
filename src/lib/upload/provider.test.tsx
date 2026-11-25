@@ -1,7 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { UploadEngine } from "./engine";
-import { emitSessionEnded } from "@/features/auth/session-events";
+import { emitSessionEnded } from "@/features/auth";
 import { UploadProvider } from "./provider";
 
 const beforeUnload = () => {
