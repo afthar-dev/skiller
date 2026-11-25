@@ -8,7 +8,8 @@ import { openRazorpay } from "@/lib/razorpay/open";
 import type { CheckoutStarted, RazorpayResult } from "@/lib/razorpay/types";
 import { createAttemptKeys } from "./attempt-key";
 
-export type CheckoutItem = { type: "COURSE"; id: string };
+/** `slug` is the course's address: after a purchase the course page's access answer for it is read again. */
+export type CheckoutItem = { type: "COURSE"; id: string; slug?: string };
 
 /**
  * idle        the sheet, ready for Pay (also after a refusal or a closed Razorpay window)
@@ -90,6 +91,7 @@ export function useCheckout(item: CheckoutItem) {
         move("success");
         void queryClient.invalidateQueries({ queryKey: ["me", "learning"] });
         void queryClient.invalidateQueries({ queryKey: ["orders"] });
+        if (item.slug) void queryClient.invalidateQueries({ queryKey: ["checkout", "access", item.slug] });
       };
 
       const undeliverable = () => {
@@ -156,7 +158,7 @@ export function useCheckout(item: CheckoutItem) {
         busy.current = false;
       }
     },
-    [item.type, item.id, queryClient, prefillName, prefillEmail],
+    [item.type, item.id, item.slug, queryClient, prefillName, prefillEmail],
   );
 
   /** Start over: a new attempt key and a clean sheet. */

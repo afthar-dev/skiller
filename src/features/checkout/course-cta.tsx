@@ -12,6 +12,8 @@ import { formatPaise } from "@/lib/money/format";
 import { CheckoutSheet } from "./checkout-sheet";
 import { useCheckout } from "./use-checkout";
 
+const CONFIRM_POLL_MS = 10_000;
+
 type Course = Pick<CourseDetail, "id" | "slug" | "title" | "pricePaise">;
 
 const successUrl = (slug: string, orderId?: string | null) => {
@@ -21,10 +23,12 @@ const successUrl = (slug: string, orderId?: string | null) => {
 };
 
 /** Whether the signed-in learner may open the course: `GET /v1/learn/courses/{slug}` answers 200 for them and 403 COURSE_NOT_ENROLLED for anyone else. */
-function useCourseAccess(slug: string, enabled: boolean) {
+function useCourseAccess(slug: string, enabled: boolean, pollMs: number | false = false) {
   return useQuery({
     queryKey: ["checkout", "access", slug],
     enabled,
+    // While a payment is still being confirmed the webhook may unlock the course at any moment: look again now and then.
+    refetchInterval: pollMs,
     queryFn: async (): Promise<{ access: "ENROLLED" | "AUTHOR" | "PREVIEW" | "REVIEW" } | null> => {
       try {
         const body = unwrap(await api.GET("/v1/learn/courses/{slug}", { params: { path: { slug } } }));
@@ -47,8 +51,8 @@ export function CourseCta({ course }: { course: Course }) {
   const queryClient = useQueryClient();
   const signedIn = status === "signedIn";
   const isFree = course.pricePaise === "0";
-  const access = useCourseAccess(course.slug, signedIn);
-  const checkout = useCheckout({ type: "COURSE", id: course.id });
+  const checkout = useCheckout({ type: "COURSE", id: course.id, slug: course.slug });
+  const access = useCourseAccess(course.slug, signedIn, checkout.state === "confirming" ? CONFIRM_POLL_MS : false);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const enrol = useMutation({

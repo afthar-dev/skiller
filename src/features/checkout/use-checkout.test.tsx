@@ -58,6 +58,19 @@ describe("useCheckout", () => {
     expect(result.current.orderId).toBe("o1");
   });
 
+  it("after a paid purchase the course access answer is invalidated, so the course page stops saying Buy course", async () => {
+    post.mockImplementation(async (path: string) => (path === "/v1/checkout" ? created : verified(200)));
+    openRazorpay.mockResolvedValue(proof);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const spy = vi.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(() => useCheckout({ type: "COURSE", id: "course-1", slug: "intro" }), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    await act(() => result.current.start());
+    expect(result.current.state).toBe("success");
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["checkout", "access", "intro"] });
+  });
+
   it("reuses the attempt key when Pay is retried after a network error", async () => {
     post.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(created);
     openRazorpay.mockResolvedValue("dismissed");
