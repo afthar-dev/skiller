@@ -36,6 +36,19 @@ describe("Composer", () => {
     expect(onSend).toHaveBeenCalledExactlyOnceWith("hello", expect.stringMatching(UUID));
   });
 
+  it("keeps what was typed while the send was still in flight", async () => {
+    let finish!: (v: unknown) => void;
+    const onSend = vi.fn(() => new Promise((r) => (finish = r)));
+    render(<Composer onSend={onSend} />);
+    await userEvent.type(box(), "hi");
+    await userEvent.click(screen.getByRole("button", { name: /Send/ }));
+    await userEvent.type(box(), " and more");
+    finish({});
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(box()).toHaveValue("hi and more");
+  });
+
   it("keeps the text on failure and offers Retry, which sends the same text", async () => {
     const onSend = vi.fn().mockRejectedValueOnce(apiFail(500, "INTERNAL", "boom")).mockResolvedValueOnce({});
     render(<Composer onSend={onSend} />);

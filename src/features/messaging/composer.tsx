@@ -53,11 +53,13 @@ export function Composer({ onSend, disabledText = null, label = "Message", autoF
     busy.current = true;
     setState("sending");
     setError(null);
+    const sent = text;
     try {
       attemptId.current ??= newClientId();
-      await onSend(text, attemptId.current);
+      await onSend(sent, attemptId.current);
       attemptId.current = null;
-      setText("");
+      // Only what was sent is cleared: text typed while the send was in flight is a new message and stays.
+      setText((now) => (now === sent ? "" : now));
       setState("idle");
     } catch (e) {
       if (isNotAllowed(e)) setState("blocked");
