@@ -23,6 +23,8 @@ type Props = {
   destructive?: boolean;
   /** Adds a reason box. A required reason keeps the button off until something is typed. */
   reason?: ReasonField;
+  /** Keeps the confirm button off, e.g. until a field in `description` is filled. */
+  confirmDisabled?: boolean;
   /**
    * Runs the action. The reason is passed as typed apart from surrounding spaces, `undefined` without a reason field. Resolve to close the
    * dialog; throw to keep it open with the error shown. A step-up demand is answered by the api client and the call retried, so this just awaits.
@@ -41,12 +43,12 @@ export function ConfirmDialog({ open, onOpenChange, ...rest }: Props) {
   );
 }
 
-function ConfirmBody({ title, description, confirmLabel, destructive, reason, onConfirm, onClose }: Omit<Props, "open" | "onOpenChange"> & { onClose: () => void }) {
+function ConfirmBody({ title, description, confirmLabel, destructive, reason, confirmDisabled, onConfirm, onClose }: Omit<Props, "open" | "onOpenChange"> & { onClose: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const running = useRef(false);
-  const reasonOk = !reason?.required || text.trim() !== "";
+  const reasonOk = (!reason?.required || text.trim() !== "") && !confirmDisabled;
 
   async function confirm() {
     if (running.current || !reasonOk) return;

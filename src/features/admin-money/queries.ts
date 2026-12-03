@@ -8,6 +8,7 @@ type Schemas = components["schemas"];
 export type AdminOrder = Schemas["AdminOrder"];
 export type Refund = Schemas["Refund"];
 export type Payout = Schemas["Payout"];
+export type PayoutTransferDetails = Schemas["PayoutTransferDetails"];
 export type PayoutAccount = Schemas["AdminPayoutAccount"];
 export type Plan = Schemas["Plan"];
 export type PlanVersion = Schemas["PlanVersion"];
@@ -74,7 +75,9 @@ export function usePayout(id: string) {
 export type PayoutDecision =
   | { id: string; decision: "approve" }
   | { id: string; decision: "reject"; note?: string }
-  | { id: string; decision: "resolve"; outcome: "PAID" | "RETURNED"; note: string };
+  | { id: string; decision: "resolve"; outcome: "PAID" | "RETURNED"; note: string }
+  | { id: string; decision: "markPaid"; utr: string; note?: string }
+  | { id: string; decision: "markFailed"; note: string };
 
 export function useDecidePayout() {
   const queryClient = useQueryClient();
@@ -83,9 +86,21 @@ export function useDecidePayout() {
       const path = { id: d.id };
       if (d.decision === "approve") return unwrap(await api.POST("/v1/admin/payouts/{id}/approve", { params: { path } }));
       if (d.decision === "reject") return unwrap(await api.POST("/v1/admin/payouts/{id}/reject", { params: { path }, body: d.note ? { note: d.note } : {} }));
+      if (d.decision === "markPaid") return unwrap(await api.POST("/v1/admin/payouts/{id}/mark-paid", { params: { path }, body: d.note ? { utr: d.utr, note: d.note } : { utr: d.utr } }));
+      if (d.decision === "markFailed") return unwrap(await api.POST("/v1/admin/payouts/{id}/mark-failed", { params: { path }, body: { note: d.note } }));
       return unwrap(await api.POST("/v1/admin/payouts/{id}/resolve", { params: { path }, body: { outcome: d.outcome, note: d.note } }));
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: moneyKeys.all }),
+  });
+}
+
+/** The full account number / UPI id finance transfers a MANUAL payout to. Every read is audited by the API, so it is fetched only when shown. */
+export function usePayoutTransferDetails(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...moneyKeys.all, "payout-transfer-details", id],
+    queryFn: async () => unwrap(await api.GET("/v1/admin/payouts/{id}/transfer-details", { params: { path: { id } } })),
+    enabled,
+    staleTime: Infinity,
   });
 }
 

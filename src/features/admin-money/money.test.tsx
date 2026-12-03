@@ -227,6 +227,94 @@ describe("payouts", () => {
     await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/v1/admin/payouts/{id}/resolve", { params: { path: { id: "po1" } }, body: { outcome: "RETURNED", note: "Bank confirmed the transfer bounced" } }));
   });
 
+  describe("manual payouts", () => {
+    const manual = (over: Record<string, unknown> = {}) =>
+      payout({ status: "APPROVED", method: "MANUAL", approvedBy: "fin1", destination: { type: "BANK", ifsc: "HDFC0001234", accountLast4: "9012", vpaMasked: null, status: "VERIFIED", source: "MANUAL", reviewFlag: null, transferDetailsAvailable: true }, ...over });
+    const details = { payoutId: "po1", method: "MANUAL", type: "BANK", holderName: "Asha Rao", ifsc: "HDFC0001234", accountNumber: "123456789012", vpa: null, netPaise: "495000", mode: "IMPS" };
+
+    it("the list shows the method and an approved manual payout as waiting for the transfer", async () => {
+      routes({ "GET /v1/admin/payouts": () => ok({ items: [manual(), payout({ id: "po2", method: "RAZORPAYX" })], nextCursor: null }) });
+      renderWithClient(<PayoutsList />);
+      expect(await screen.findByText("Awaiting transfer")).toBeInTheDocument();
+      expect(screen.getByText("Manual")).toBeInTheDocument();
+      expect(screen.getByText("RazorpayX")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mark payout po1 paid" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mark payout po1 failed" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Mark payout po2 paid" })).not.toBeInTheDocument();
+    });
+
+    it("the detail shows the seller's full transfer details from the API, for an approved manual payout", async () => {
+      routes({ "GET /v1/admin/payouts/{id}": () => ok(manual()), "GET /v1/admin/payouts/{id}/transfer-details": () => ok(details) });
+      renderWithClient(<PayoutDetail payoutId="po1" />);
+      const section = await screen.findByRole("region", { name: "Transfer details" });
+      expect(await within(section).findByText("123456789012")).toBeInTheDocument();
+      expect(within(section).getByText("Asha Rao")).toBeInTheDocument();
+      expect(within(section).getByText("HDFC0001234")).toBeInTheDocument();
+      expect(within(section).getByText("₹4,950")).toBeInTheDocument();
+      expect(api.GET).toHaveBeenCalledWith("/v1/admin/payouts/{id}/transfer-details", { params: { path: { id: "po1" } } });
+    });
+
+    it("does not ask for transfer details without payout.approve or for a RazorpayX payout", async () => {
+      permissions = ["wallet.view_any"];
+      routes({ "GET /v1/admin/payouts/{id}": () => ok(manual()) });
+      const { unmount } = renderWithClient(<PayoutDetail payoutId="po1" />);
+      expect(await screen.findByText("Awaiting transfer")).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Transfer details" })).not.toBeInTheDocument();
+      unmount();
+      permissions = ["wallet.view_any", "payout.approve"];
+      routes({ "GET /v1/admin/payouts/{id}": () => ok(payout({ status: "APPROVED", method: "RAZORPAYX" })) });
+      renderWithClient(<PayoutDetail payoutId="po1" />);
+      expect(await screen.findByText("RazorpayX")).toBeInTheDocument();
+      expect(api.GET).not.toHaveBeenCalledWith("/v1/admin/payouts/{id}/transfer-details", expect.anything());
+    });
+
+    it("mark paid needs the UTR, sends it trimmed with the optional note, once", async () => {
+      routes({
+        "GET /v1/admin/payouts": () => ok({ items: [manual()], nextCursor: null }),
+        "POST /v1/admin/payouts/{id}/mark-paid": () => ok(manual({ status: "PAID", utr: "UTR000111222" })),
+      });
+      renderWithClient(<PayoutsList />);
+      await userEvent.click(await screen.findByRole("button", { name: "Mark payout po1 paid" }));
+      const dialog = within(screen.getByRole("dialog"));
+      expect(dialog.getByRole("button", { name: "Mark paid" })).toBeDisabled();
+      await userEvent.type(dialog.getByLabelText("Bank / UPI reference (UTR)"), "  UTR000111222 ");
+      await userEvent.type(dialog.getByLabelText(/^Note/), "From HDFC current");
+      await userEvent.dblClick(dialog.getByRole("button", { name: "Mark paid" }));
+      await waitFor(() =>
+        expect(api.POST).toHaveBeenCalledWith("/v1/admin/payouts/{id}/mark-paid", { params: { path: { id: "po1" } }, body: { utr: "UTR000111222", note: "From HDFC current" } }),
+      );
+      expect(api.POST).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    it("mark paid by the approver shows the maker-checker message and keeps the dialog open", async () => {
+      routes({
+        "GET /v1/admin/payouts": () => ok({ items: [manual()], nextCursor: null }),
+        "POST /v1/admin/payouts/{id}/mark-paid": () => fail(403, "PAYOUT_SELF_SETTLEMENT"),
+      });
+      renderWithClient(<PayoutsList />);
+      await userEvent.click(await screen.findByRole("button", { name: "Mark payout po1 paid" }));
+      const dialog = within(screen.getByRole("dialog"));
+      await userEvent.type(dialog.getByLabelText("Bank / UPI reference (UTR)"), "UTR000111222");
+      await userEvent.click(dialog.getByRole("button", { name: "Mark paid" }));
+      expect(await dialog.findByRole("alert")).toHaveTextContent("Someone other than the person who approved this payout must confirm it.");
+    });
+
+    it("mark failed needs a note", async () => {
+      routes({
+        "GET /v1/admin/payouts": () => ok({ items: [manual()], nextCursor: null }),
+        "POST /v1/admin/payouts/{id}/mark-failed": () => ok(manual({ status: "FAILED" })),
+      });
+      renderWithClient(<PayoutsList />);
+      await userEvent.click(await screen.findByRole("button", { name: "Mark payout po1 failed" }));
+      const dialog = within(screen.getByRole("dialog"));
+      expect(dialog.getByRole("button", { name: "Mark failed" })).toBeDisabled();
+      await userEvent.type(dialog.getByLabelText("Note"), "Account closed");
+      await userEvent.click(dialog.getByRole("button", { name: "Mark failed" }));
+      await waitFor(() => expect(api.POST).toHaveBeenCalledWith("/v1/admin/payouts/{id}/mark-failed", { params: { path: { id: "po1" } }, body: { note: "Account closed" } }));
+    });
+  });
+
   it("offers no decisions without payout.approve", async () => {
     permissions = ["wallet.view_any"];
     routes({ "GET /v1/admin/payouts": () => ok({ items: [payout()], nextCursor: null }) });
@@ -397,7 +485,7 @@ describe("coupons", () => {
 });
 
 describe("finance", () => {
-  const summary = { from: "2026-01-01", to: "2026-01-31", currency: "INR", gmvPaise: "98765432", orderCount: 12, platformRevenuePaise: "1000000", taxPayablePaise: "180000", refundsProcessedPaise: "50000", refundCount: 1, payoutsPaidPaise: "700000", payoutsPaidCount: 2, payoutsPendingPaise: "30000", payoutsPendingCount: 1, activePaidSubscribers: 7 };
+  const summary = { from: "2026-01-01", to: "2026-01-31", currency: "INR", gmvPaise: "98765432", orderCount: 12, platformRevenuePaise: "1000000", taxPayablePaise: "180000", refundsProcessedPaise: "50000", refundCount: 1, payoutsPaidPaise: "700000", payoutsPaidCount: 2, payoutsPendingPaise: "30000", payoutsPendingCount: 1, payoutsAwaitingTransferPaise: "20000", payoutsAwaitingTransferCount: 1, activePaidSubscribers: 7 };
   const run = { id: "rr1", date: "2026-01-30", status: "MISMATCH", details: { note: "<script>x</script>" }, startedAt: "2026-01-31T02:00:00.000Z", finishedAt: "2026-01-31T02:01:00.000Z" };
 
   it("shows the summary as the API's strings and the reconciliation details as text", async () => {
@@ -410,6 +498,14 @@ describe("finance", () => {
     expect(await screen.findByText("Mismatch")).toBeInTheDocument();
     expect(document.querySelector("script")).toBeNull();
     expect(screen.getByText(/<script>x<\/script>/)).toBeInTheDocument();
+  });
+
+  it("shows manual payouts waiting for a bank transfer", async () => {
+    routes({ "GET /v1/admin/finance/summary": () => ok(summary), "GET /v1/admin/finance/reconciliation": () => ok({ items: [], nextCursor: null }) });
+    renderWithClient(<FinancePage />);
+    const tile = (await screen.findByText("Awaiting bank transfer")).parentElement!;
+    expect(within(tile).getByText("₹200")).toBeInTheDocument();
+    expect(within(tile).getByText("1 manual payouts")).toBeInTheDocument();
   });
 
   it("renders negative platform revenue and tax (net movement) with a minus sign instead of crashing", async () => {

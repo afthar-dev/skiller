@@ -37,6 +37,7 @@ function Summary({ range }: { range: { from: string; to: string } }) {
         <Tile label="Refunds processed" value={formatPaise(s.refundsProcessedPaise)} note={`${s.refundCount} refunds`} />
         <Tile label="Payouts paid" value={formatPaise(s.payoutsPaidPaise)} note={`${s.payoutsPaidCount} payouts`} />
         <Tile label="Payouts pending" value={formatPaise(s.payoutsPendingPaise)} note={`${s.payoutsPendingCount} payouts`} />
+        <Tile label="Awaiting bank transfer" value={formatPaise(s.payoutsAwaitingTransferPaise)} note={`${s.payoutsAwaitingTransferCount} manual payouts`} />
         <Tile label="Paid subscribers" value={String(s.activePaidSubscribers)} />
       </ul>
     </section>
