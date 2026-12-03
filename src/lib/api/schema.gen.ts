@@ -9,7 +9,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Liveness */
+        /** Liveness (no dependencies: use this for the platform health check) */
         get: operations["Health_health"];
         put?: never;
         post?: never;
@@ -250,7 +250,7 @@ export interface paths {
         /** List roles with their permissions */
         get: operations["Roles_list"];
         put?: never;
-        /** Create a custom role */
+        /** Create a custom role (step-up required) */
         post: operations["Roles_create"];
         delete?: never;
         options?: never;
@@ -285,11 +285,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a custom role */
+        /** Delete a custom role (step-up required) */
         delete: operations["Roles_remove"];
         options?: never;
         head?: never;
-        /** Rename a role or replace its permissions */
+        /** Rename a role or replace its permissions (step-up required) */
         patch: operations["Roles_update"];
         trace?: never;
     };
@@ -1021,7 +1021,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke all of a user's sessions */
+        /** Revoke all of a user's sessions (step-up required) */
         post: operations["Admin_revokeSessions"];
         delete?: never;
         options?: never;
@@ -1056,7 +1056,7 @@ export interface paths {
         };
         /** List feature flags */
         get: operations["Admin_listFlags"];
-        /** Create or update a feature flag */
+        /** Create or update a feature flag (step-up required) */
         put: operations["Admin_putFlag"];
         post?: never;
         delete?: never;
@@ -1831,7 +1831,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve a payout: it is sent to RazorpayX by a background job (step-up required, audited). Repeating it never sends twice. */
+        /** Approve a payout under the current payout_method (step-up required, audited). RAZORPAYX: it is sent to RazorpayX by a background job; repeating it never sends twice. MANUAL: it stays APPROVED until finance marks the transfer paid or failed. */
         post: operations["AdminWallet_approve"];
         delete?: never;
         options?: never;
@@ -1850,6 +1850,57 @@ export interface paths {
         put?: never;
         /** Resolve a MANUAL_REVIEW payout: PAID posts the settlement as a processed event would, RETURNED gives the locked funds back to the seller. Someone other than the approver (step-up required, audited, note required) */
         post: operations["AdminWallet_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/transfer-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Full bank account number / UPI id of a manual payout's account, for finance to transfer by hand (payout.approve; every read is audited) */
+        get: operations["AdminWallet_transferDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/mark-paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an approved MANUAL payout paid after transferring it by hand: needs the bank / UPI reference (UTR). Posts the same settlement as a processed RazorpayX payout and tells the seller. Someone other than the approver or requester (step-up required, audited). Repeating it with the same UTR returns the paid payout. */
+        post: operations["AdminWallet_markPaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payouts/{id}/mark-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an approved MANUAL payout failed (the transfer did not go through): the locked funds return to the seller's available balance and the seller is told. Note required; someone other than the approver or requester (step-up required, audited) */
+        post: operations["AdminWallet_markFailed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3656,11 +3707,17 @@ export interface components {
             status: "REQUESTED" | "APPROVED" | "PROCESSING" | "PAID" | "REJECTED" | "REVERSED" | "FAILED" | "MANUAL_REVIEW";
             /** @enum {string} */
             mode: "IMPS" | "UPI" | "NEFT";
+            /**
+             * @description How the payout is paid, fixed at approval. MANUAL + APPROVED = waiting for finance to transfer it by hand.
+             * @enum {string}
+             */
+            method: "MANUAL" | "RAZORPAYX";
             amountPaise: components["schemas"]["Money"];
             tdsPaise: components["schemas"]["Money"];
             tdsBps: number;
             netPaise: components["schemas"]["Money"];
             currency: string;
+            /** @description Bank / UPI reference of the transfer once paid. */
             utr: string | null;
             failureReason: string | null;
             requestedBy: string;
@@ -3671,9 +3728,46 @@ export interface components {
             approvedAt: string | null;
             /** Format: date-time */
             paidAt: string | null;
-            destination: {
-                [key: string]: unknown;
-            } | null;
+            destination: components["schemas"]["PayoutDestination"] | null;
+            /** @description Admin views only: who marked a MANUAL payout paid or failed. */
+            settledBy?: string | null;
+            /** @description Admin views only: their note. */
+            settlementNote?: string | null;
+        };
+        PayoutDestination: {
+            /** @enum {string} */
+            type: "BANK" | "UPI";
+            ifsc: string | null;
+            accountLast4: string | null;
+            vpaMasked: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "VERIFIED" | "FAILED" | "INACTIVE";
+            /**
+             * @description MANUAL: captured for manual payouts, not verified by RazorpayX.
+             * @enum {string}
+             */
+            source: "RAZORPAYX" | "MANUAL";
+            /** @description Admin views only. */
+            reviewFlag?: string | null;
+            /** @description Admin views only: the full details for a manual transfer are on file. */
+            transferDetailsAvailable?: boolean;
+        };
+        PayoutTransferDetails: {
+            payoutId: string;
+            /** @enum {string} */
+            method: "MANUAL" | "RAZORPAYX";
+            /** @enum {string} */
+            type: "BANK" | "UPI";
+            holderName: string;
+            ifsc: string | null;
+            /** @description Full bank account number (BANK). */
+            accountNumber: string | null;
+            /** @description Full UPI id (UPI). */
+            vpa: string | null;
+            /** @description What to transfer: amount minus TDS. */
+            netPaise: components["schemas"]["Money"];
+            /** @enum {string} */
+            mode: "IMPS" | "UPI" | "NEFT";
         };
         Refund: {
             id: string;
@@ -3746,7 +3840,9 @@ export interface components {
             currency: string;
             gmvPaise: components["schemas"]["Money"];
             orderCount: number;
+            /** @description Net movement of PLATFORM_REVENUE in the window. SIGNED: can be negative when platform-funded discounts or refund reversals exceed fees; clients must render a leading minus. */
             platformRevenuePaise: components["schemas"]["Money"];
+            /** @description Net movement of TAX_PAYABLE in the window. SIGNED: can be negative when reversals of earlier sales exceed the tax booked in the window; clients must render a leading minus. */
             taxPayablePaise: components["schemas"]["Money"];
             refundsProcessedPaise: components["schemas"]["Money"];
             refundCount: number;
@@ -3754,6 +3850,9 @@ export interface components {
             payoutsPaidCount: number;
             payoutsPendingPaise: components["schemas"]["Money"];
             payoutsPendingCount: number;
+            /** @description Part of pending: MANUAL payouts approved and waiting for finance to transfer them. */
+            payoutsAwaitingTransferPaise: components["schemas"]["Money"];
+            payoutsAwaitingTransferCount: number;
             activePaidSubscribers: number;
         };
         ReconciliationRun: {
@@ -3840,6 +3939,11 @@ export interface components {
             failureReason: string | null;
             /** Format: date-time */
             verifiedAt: string | null;
+            /**
+             * @description RAZORPAYX: validated at RazorpayX. MANUAL: captured for manual payouts, not verified by RazorpayX.
+             * @enum {string}
+             */
+            source: "RAZORPAYX" | "MANUAL";
             /**
              * Format: date-time
              * @description Payouts are blocked until this moment.
@@ -4774,6 +4878,15 @@ export interface operations {
             };
             /** @description Wrong, expired or exhausted code. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limited, or too many guesses for this address; see Retry-After. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7965,7 +8078,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    key: "hold_days" | "max_upload_mb_course_lesson" | "reel_max_seconds" | "report_autohide_threshold" | "marketing_opt_in_required" | "promo_send_per_second" | "gst_bps" | "tds_bps" | "min_payout_paise" | "upi_max_payout_paise" | "platform_gstin" | "platform_legal_name" | "platform_address" | "platform_state_code" | "sac_code";
+                    key: "hold_days" | "max_upload_mb_course_lesson" | "reel_max_seconds" | "report_autohide_threshold" | "marketing_opt_in_required" | "promo_send_per_second" | "gst_bps" | "tds_bps" | "min_payout_paise" | "upi_max_payout_paise" | "platform_gstin" | "platform_legal_name" | "platform_address" | "platform_state_code" | "payout_method" | "sac_code";
                     value?: unknown;
                 };
             };
@@ -7991,6 +8104,15 @@ export interface operations {
             };
             /** @description Requires permission `settings.manage`. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PAYOUT_METHOD_NOT_CONFIGURED: payout_method cannot be RAZORPAYX until RazorpayX is configured. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8154,6 +8276,15 @@ export interface operations {
         responses: {
             /** @description Invalid signature, missing event id, or malformed payload. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description WEBHOOK_NOT_CONFIGURED: RAZORPAYX_WEBHOOK_SECRET is not set, so nothing can be verified. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11015,7 +11146,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description PAYOUT_NOT_PENDING: the payout was already decided. */
+            /** @description PAYOUT_NOT_PENDING: the payout was already decided. PAYOUT_ACCOUNT_SETUP_REQUIRED: the seller's account cannot be paid by the current method and must be added again. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11086,6 +11217,210 @@ export interface operations {
                 };
             };
             /** @description PAYOUT_NOT_IN_REVIEW: the payout is not in MANUAL_REVIEW. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error response (see `error.code`). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AdminWallet_transferDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutTransferDetails"];
+                };
+            };
+            /** @description Missing, invalid or expired access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Requires permission `payout.approve`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PAYOUT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PAYOUT_TRANSFER_DETAILS_UNAVAILABLE: the account was set up at RazorpayX (only masked details are stored); the seller must add it again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error response (see `error.code`). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AdminWallet_markPaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    utr: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payout"];
+                };
+            };
+            /** @description Missing, invalid or expired access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /**
+             * @description PAYOUT_SELF_SETTLEMENT: the approver or requester cannot mark it.
+             *
+             *     Requires permission `payout.approve`.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PAYOUT_NOT_AWAITING_TRANSFER: not an approved manual payout waiting for its transfer. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error response (see `error.code`). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AdminWallet_markFailed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payout"];
+                };
+            };
+            /** @description Missing, invalid or expired access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /**
+             * @description PAYOUT_SELF_SETTLEMENT: the approver or requester cannot mark it.
+             *
+             *     Requires permission `payout.approve`.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PAYOUT_NOT_AWAITING_TRANSFER: not an approved manual payout waiting for its transfer. */
             409: {
                 headers: {
                     [name: string]: unknown;

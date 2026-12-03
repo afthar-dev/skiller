@@ -115,7 +115,18 @@ const MESSAGES: Record<string, string> = {
   REEL_LINK_CONFLICT: "A reel can link a course or a gig, not both.",
   REEL_STATE_INVALID: "This reel can no longer be changed.",
   HASHTAG_INVALID: "That is not a valid hashtag.",
+  PAYOUT_SELF_APPROVAL: "A payout cannot be approved by the person who requested it.",
+  PAYOUT_SELF_RESOLUTION: "Someone other than the person who approved this payout must resolve it.",
+  PAYOUT_SELF_SETTLEMENT: "Someone other than the person who approved this payout must confirm it.",
+  PAYOUT_NOT_PENDING: "This payout has already been decided. Reload to see where it is.",
+  PAYOUT_NOT_AWAITING_TRANSFER: "This payout is no longer waiting for a bank transfer. Reload to see where it is.",
+  PAYOUT_ACCOUNT_SETUP_REQUIRED: "The seller's payout account was added under the other payout method. They need to add it again before this payout can be paid.",
+  PAYOUT_TRANSFER_DETAILS_UNAVAILABLE: "The full account details are not on file for this payout. The seller needs to add their payout account again.",
+  PAYOUT_METHOD_NOT_CONFIGURED: "RazorpayX is not set up on the server yet. Add the RazorpayX account number and webhook secret, then switch.",
 };
+
+/** True when the app has its own sentence for this error code (used where a code-specific sentence should win over a generic one). */
+export const hasFriendlyMessage = (code: string): boolean => code in MESSAGES;
 
 const NOT_PURCHASABLE: Record<string, string> = {
   COURSE_ALREADY_ENROLLED: "You already have this course.",
