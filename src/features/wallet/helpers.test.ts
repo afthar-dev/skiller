@@ -22,6 +22,11 @@ describe("payoutErrorText", () => {
     );
     expect(payoutErrorText(err("INSUFFICIENT_BALANCE", "Not enough available balance", null, 409))).toBe("Not enough available balance");
   });
+  it("asks the seller to add the account again when the payout method changed", () => {
+    expect(payoutErrorText(err("PAYOUT_ACCOUNT_SETUP_REQUIRED", "This payout account must be added again before it can be paid by bank transfer", { method: "MANUAL" }, 409))).toBe(
+      "This payout account must be added again before it can be paid by bank transfer. Add it again below, then try again.",
+    );
+  });
   it("is generic for a network error", () => {
     expect(payoutErrorText(new TypeError("Failed to fetch"))).toMatch(/could not reach the server/i);
   });

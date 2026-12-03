@@ -51,6 +51,7 @@ export function payoutErrorText(error: unknown): string {
       const until = (error.details as { until?: unknown } | null)?.until;
       return typeof until === "string" ? `${error.message} (until ${dateTimeOf(until)}).` : error.message;
     }
+    if (error.code === "PAYOUT_ACCOUNT_SETUP_REQUIRED") return `${error.message}. Add it again below, then try again.`;
     if (API_WORDS.has(error.code)) return error.message;
   }
   return friendlyMessage(error);
