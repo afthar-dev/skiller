@@ -91,7 +91,7 @@ All of this is on the **API**, not the web.
 1. Razorpay dashboard, switch to live mode. Generate live API keys. On the API set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` to the live pair.
 2. Webhooks (Dashboard, Developers, Webhooks). Add:
    - Payments: `https://api.skiller.example/v1/webhooks/razorpay`, with a secret you choose. Put the same secret in the API as `RAZORPAY_WEBHOOK_SECRET`. The events to tick are listed in the backend `README.md` under Payments.
-   - RazorpayX payouts: `https://api.skiller.example/v1/webhooks/razorpayx`, with a **different** secret (the API refuses to boot if the two match), in the API as `RAZORPAYX_WEBHOOK_SECRET`. Also set `RAZORPAYX_ACCOUNT_NUMBER` to your RazorpayX account number.
+   - RazorpayX payouts: `https://api.skiller.example/v1/webhooks/razorpayx`, with a **different** secret (the API refuses to boot if the two match), in the API as `RAZORPAYX_WEBHOOK_SECRET`. Also set `RAZORPAYX_ACCOUNT_NUMBER` to your RazorpayX account number. Both are optional: without them payouts are manual (finance transfers each approved payout and marks it paid with the UTR in Admin → Payouts). Switch Admin → Settings → Payout method to RazorpayX only after both are set.
    - (Not Razorpay) Email delivery events: `https://api.skiller.example/v1/webhooks/resend`, secret `RESEND_WEBHOOK_SECRET`.
 3. `RAZORPAY_BASE_URL` stays unset in production (it points at a fake only in the test setup).
 4. Do one real small payment with a live card on staging-like terms (for example a free-to-cheap course on production, then refund it from the admin) before announcing.
@@ -150,7 +150,7 @@ Tick each before the DNS switch.
 
 - [ ] Production **domain** bought and DNS editable; site and api host share a parent domain.
 - [ ] **Accounts** exist: Vercel, Sentry (optional), Razorpay live, Resend (email sending domain verified), the storage provider.
-- [ ] **Live keys** are set on the API (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, both webhook secrets, `RAZORPAYX_ACCOUNT_NUMBER`), and the three webhook URLs in section 5 are added and show a successful test delivery.
+- [ ] **Live keys** are set on the API (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`; plus `RAZORPAYX_WEBHOOK_SECRET` and `RAZORPAYX_ACCOUNT_NUMBER` if payouts go through RazorpayX), the **Payout method** setting is the one you mean, and the webhook URLs in section 5 are added and show a successful test delivery.
 - [ ] `COOKIE_DOMAIN`, `CORS_ORIGINS`, `WEB_BASE_URL`, `SSR_SHARED_SECRET` set on the API; the Vercel variables in section 1 set for Production; the two `SSR_SHARED_SECRET` values are identical.
 - [ ] **CA** (chartered accountant) has signed off GST, invoicing and the payout and refund arrangement.
 - [ ] **Lawyer** has signed off the terms, privacy policy, refund policy and grievance page; the invented 24 hours / 15 days service levels are replaced; all four files are `status: final`; the grievance officer is named in the environment.
