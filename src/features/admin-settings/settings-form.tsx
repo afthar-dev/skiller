@@ -26,6 +26,17 @@ function parse(setting: Setting, entry: string | boolean): SettingValue | null {
   return Number(text);
 }
 
+/** Settings that take one of a fixed set of values: shown as a choice with a short explanation instead of a text box. */
+const CHOICES: Record<string, { options: { value: string; label: string }[]; help: string }> = {
+  payout_method: {
+    options: [
+      { value: "MANUAL", label: "Manual (bank transfer by finance)" },
+      { value: "RAZORPAYX", label: "RazorpayX (automatic)" },
+    ],
+    help: "Manual: finance transfers each approved payout by hand from the company bank account, then marks it paid with the bank reference (UTR) or failed. RazorpayX: approved payouts are sent automatically; it can only be switched on once RazorpayX is configured on the server. Payouts already approved keep the method they were approved under.",
+  },
+};
+
 const show = (value: unknown): string => (typeof value === "string" ? (value === "" ? "(empty)" : value) : typeof value === "object" ? JSON.stringify(value) : String(value));
 
 /** A money setting (key ends in _paise) with the API's paise number, shown as rupees beside the box. Display only: nothing is computed. */
@@ -85,7 +96,27 @@ export function SettingsForm() {
                     {s.updatedAt ? ` · changed ${formatDateTime(s.updatedAt)}` : " · never changed"}
                   </span>
                 </div>
-                {kind === null ? (
+                {kind === "string" && CHOICES[s.key] ? (
+                  <div className="flex flex-col gap-2">
+                    <select
+                      id={`set-${s.key}`}
+                      aria-describedby={`help-${s.key}`}
+                      className="min-h-11 max-w-md rounded-md border border-border bg-background px-3 text-sm"
+                      value={String(entry)}
+                      onChange={(e) => set(s.key, e.target.value)}
+                    >
+                      {CHOICES[s.key].options.some((o) => o.value === String(entry)) ? null : <option value={String(entry)}>{String(entry)}</option>}
+                      {CHOICES[s.key].options.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                    <p id={`help-${s.key}`} className="text-sm text-muted-foreground">
+                      {CHOICES[s.key].help}
+                    </p>
+                  </div>
+                ) : kind === null ? (
                   <p id={`set-${s.key}`} className="text-sm break-words">
                     {show(s.value)} <span className="text-muted-foreground">(read only: this app does not know how to edit this kind of setting)</span>
                   </p>

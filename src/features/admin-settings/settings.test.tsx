@@ -35,6 +35,30 @@ describe("settings", () => {
     expect(screen.getByRole("button", { name: "Review changes" })).toBeDisabled();
   });
 
+  it("payout_method is a choice between Manual and RazorpayX with a short explanation, saved as the API value", async () => {
+    settings = [setting("payout_method", "MANUAL")];
+    routes({ "PUT /v1/admin/settings": ({ body }) => ok(body) });
+    renderWithClient(<SettingsForm />);
+    const select = await screen.findByLabelText(/Payout method/);
+    expect(select).toHaveValue("MANUAL");
+    expect(screen.getByText(/finance transfers each approved payout by hand/i)).toBeInTheDocument();
+    await userEvent.selectOptions(select, "RAZORPAYX");
+    await userEvent.click(screen.getByRole("button", { name: "Review 1 change" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(api.PUT).toHaveBeenCalledWith("/v1/admin/settings", { body: { key: "payout_method", value: "RAZORPAYX" } }));
+  });
+
+  it("explains why RazorpayX cannot be switched on while it is not configured", async () => {
+    settings = [setting("payout_method", "MANUAL")];
+    routes({ "PUT /v1/admin/settings": () => fail(409, "PAYOUT_METHOD_NOT_CONFIGURED") });
+    renderWithClient(<SettingsForm />);
+    await userEvent.selectOptions(await screen.findByLabelText(/Payout method/), "RAZORPAYX");
+    await userEvent.click(screen.getByRole("button", { name: "Review 1 change" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Save settings" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("RazorpayX is not set up on the server yet");
+  });
+
   it("renders a setting of an unknown type read-only, with no input and no save", async () => {
     settings = [setting("mystery", { a: 1 }, { a: 1 }), setting("gst_bps", 1800)];
     routes();
