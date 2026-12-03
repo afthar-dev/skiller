@@ -49,6 +49,12 @@ export function endPayoutPause(userId: string): void {
   sql(`UPDATE payout_accounts SET "cooldownUntil" = now() - interval '1 hour' WHERE "ownerId" = '${userId}'`);
 }
 
+/** Holds an owner's payout account for review as RazorpayX's name check would (payouts are MANUAL by default, which runs no name check). */
+export function holdPayoutAccountForReview(userId: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(userId)) throw new Error(`Not a user id: ${userId}`);
+  sql(`UPDATE payout_accounts SET "reviewFlag" = 'NAME_MISMATCH', "panNameMatch" = false WHERE "ownerId" = '${userId}'`);
+}
+
 const QUEUE_SCRIPT = `
 const { Queue } = require(require.resolve("bullmq", { paths: [process.cwd()] }));
 const IORedis = require(require.resolve("ioredis", { paths: [process.cwd()] }));

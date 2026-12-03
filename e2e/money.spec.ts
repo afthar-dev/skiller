@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import type { ApiMember } from "./support/api";
 import { answerStepUp, apiCreator, ok, randomPan } from "./support/creator";
-import { ageOrder, endPayoutPause } from "./support/db";
+import { ageOrder, endPayoutPause, holdPayoutAccountForReview } from "./support/db";
 import { fakeCheckout } from "./support/fake-checkout";
 import { fakeRazorpay } from "./support/fake-razorpay";
 import { signUpTo } from "./support/learner";
@@ -63,13 +63,17 @@ test("a payout account under review keeps Withdraw off and says why", async ({ p
   const creator = await apiCreator(playwright, "Review Payee");
   await signIn(page, creator.email, "/studio/earnings");
   await expect(page.getByRole("heading", { name: "Earnings", exact: true })).toBeVisible();
-  // The bank knows this holder under another name, so the account is verified but held for review.
   await addBankAccount(page, creator, "MISMATCH Holder");
   const account = page.getByRole("region", { name: "Payout account" });
   await expect(async () => {
     await page.reload();
     await expect(account.getByText("Verified")).toBeVisible();
   }).toPass({ timeout: 45_000 });
+  // The bank knows this holder under another name, so the account is verified but held for review
+  // (set directly: payouts are MANUAL by default, which runs no RazorpayX name check).
+  holdPayoutAccountForReview(creator.id);
+  await page.reload();
+  await expect(account.getByText("Verified")).toBeVisible();
   await expect(page.getByRole("button", { name: "Withdraw" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Withdraw" })).toHaveAccessibleDescription(/under review/i);
   await expect(page.getByRole("note").filter({ hasText: "under review" })).toBeVisible();

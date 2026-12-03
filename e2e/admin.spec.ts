@@ -106,7 +106,7 @@ test("an admin approves a submitted course and it goes public", async ({ page, p
   await admin.call.dispose();
 });
 
-test("finance approves a refund and a payout, each confirmed with a step-up", async ({ page, browser, playwright, viewport }) => {
+test("finance approves a refund and a payout, each confirmed with a step-up; a second finance member marks the manual payout paid", async ({ page, browser, playwright, viewport }) => {
   test.setTimeout(300_000);
   const size = viewport ?? { width: 1280, height: 800 };
   const creator = await apiCreator(playwright, "Payout Creator");
@@ -121,9 +121,11 @@ test("finance approves a refund and a payout, each confirmed with a step-up", as
   const sold = await buyCourse(browser, size, course.slug);
   ageOrder(sold.orderId);
   await apiStepUp(creator);
+  // Payouts are MANUAL by default: the account is stored for finance, not set up at RazorpayX.
+  const accountNumber = `5010${randomBytes(4).readUInt32BE().toString().padStart(10, "0")}`;
   await ok(
     await creator.call.put("/v1/wallet/payout-account", {
-      data: { type: "BANK", bank: { ifsc: "HDFC0001234", accountNumber: `5010${randomBytes(4).readUInt32BE().toString().padStart(10, "0")}`, holderName: "Payout Creator" }, pan: randomPan() },
+      data: { type: "BANK", bank: { ifsc: "HDFC0001234", accountNumber, holderName: "Payout Creator" }, pan: randomPan() },
     }),
     "payout account",
   );
@@ -164,11 +166,33 @@ test("finance approves a refund and a payout, each confirmed with a step-up", as
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect
     .poll(async () => (await (await creator.call.get("/v1/wallet/payouts")).json()).items.find((p: { id: string }) => p.id === payoutId)?.status, { timeout: 45_000 })
-    .toMatch(/APPROVED|PROCESSING|PAID/);
+    .toBe("APPROVED");
   await page.goto(`/admin/payouts/${payoutId}`);
   await expect(page.getByRole("heading", { level: 1, name: `Payout ${payoutId}` })).toBeVisible();
   await expect(page.getByText("Approved by", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: `Approve payout ${payoutId}` })).toHaveCount(0);
+  await expect(page.getByText("Awaiting transfer").first()).toBeVisible();
+  const details = page.getByRole("region", { name: "Transfer details" });
+  await expect(details.getByText(accountNumber)).toBeVisible();
+  await expect(details.getByText("HDFC0001234")).toBeVisible();
+
+  // The approver may not confirm the transfer (maker-checker): a second finance member marks it paid with the bank reference.
+  const checker = await staffMember(playwright, "Fin Checker", ["finance_admin"]);
+  const device = await newDevice(browser, size);
+  const page2 = await device.newPage();
+  await openAdmin(page2, checker.email, `/admin/payouts/${payoutId}`, `Payout ${payoutId}`);
+  await page2.getByRole("button", { name: `Mark payout ${payoutId} paid` }).click();
+  const markPaid = page2.getByRole("dialog", { name: /^Mark payout of .* paid\?$/ });
+  await markPaid.getByLabel("Bank / UPI reference (UTR)").fill("  UTRE2E123456  ");
+  const before3 = await mailCount(checker.email);
+  await markPaid.getByRole("button", { name: "Mark paid" }).click();
+  await answerStepUp(page2, checker.email, before3);
+  await expect(page2.getByRole("dialog")).toBeHidden();
+  await expect
+    .poll(async () => (await (await creator.call.get("/v1/wallet/payouts")).json()).items.find((p: { id: string }) => p.id === payoutId), { timeout: 45_000 })
+    .toMatchObject({ status: "PAID", utr: "UTRE2E123456" });
+  await expect(page2.getByRole("button", { name: `Mark payout ${payoutId} paid` })).toHaveCount(0);
+  await device.close();
 
   for (const c of [creator, refunded, sold]) await c.call.dispose();
 });
@@ -233,7 +257,10 @@ test("editing a role changes the menu of the member who holds it after a reload"
   const permission = page.getByRole("checkbox", { name: /^moderation\.review/ });
   await expect(permission).toBeChecked();
   await permission.uncheck();
+  // Editing a role's permissions is confirmed with a step-up.
+  const beforeSave = await mailCount(admin.email);
   await page.getByRole("button", { name: "Save changes" }).click();
+  await answerStepUp(page, admin.email, beforeSave);
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 
   await holderPage.reload();
