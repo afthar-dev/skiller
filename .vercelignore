@@ -1,0 +1,9 @@
+graphify-out/
+e2e/
+test-results/
+playwright-report/
+.next/
+.next-e2e/
+node_modules/
+coverage/
+.env*
