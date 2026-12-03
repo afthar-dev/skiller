@@ -7,3 +7,6 @@ playwright-report/
 node_modules/
 coverage/
 .env*
+playwright.config.ts
+playwright.lhci.config.ts
+lighthouserc.json
